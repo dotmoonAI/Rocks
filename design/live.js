@@ -36,13 +36,14 @@ if (real) {
   /** The whole chat. When it gets huge the oldest part goes, in big steps, so most of it stays the same and costs almost nothing to read again. */
   const record = (r, own) => { const L = lines(r, own), all = L.reduce((n, m) => n + m.text.length, 0); let drop3 = all > 4e5 ? Math.ceil((all - 4e5) / 1e5) * 1e5 : 0, i = 0; while (drop3 > 0) drop3 -= L[i++].text.length; return L.slice(i); };
   const marked = (q, v) => rocks.flatMap(r => r.chat.filter(m => m[0] === 'his' && m[5] === v && (r === q || m[4] === q.name)).map(m => m[1].slice(0, 300))).slice(-8);
-  const wish = (r, q, more) => ({ rock: q.name, soul: (q.soul || []).map(l => l[0]), team: (r.team ? r.m.map(m => m.of) : solo()).filter(m => m !== q).map(m => m.name).slice(0, 30), notes: know.notes, good: marked(q, 1), bad: marked(q, -1), chat: record(r, q.name), can: ['sounds', ...(window.WebDoor ? ['browse'] : [])], now: new Date().toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }), place: r.team ? `This is the team chat "${r.name}" with ${r.m.map(m => m.name).join(', ')}. Say your part, and bring in the one who knows better.` : '', ...more });
+  const other = (r, q) => r.team ? null : q !== r ? r : here(r) && guest && !guest.off ? guest.r : null;      // who else is in this chat
+  const wish = (r, q, more) => ({ rock: q.name, with: other(r, q)?.name, visiting: !r.team && q !== r, soul: (q.soul || []).map(l => l[0]), team: (r.team ? r.m.map(m => m.of) : q !== r ? [r] : solo()).filter(m => m !== q).map(m => m.name).slice(0, 30), notes: know.notes, good: marked(q, 1), bad: marked(q, -1), chat: record(r, q.name), can: ['sounds', ...(window.WebDoor && (r.team || q === r) ? ['browse'] : []), ...(other(r, q) ? ['stay', 'pass'] : [])], now: new Date().toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }), place: r.team ? `This is the team chat "${r.name}" with ${r.m.map(m => m.name).join(', ')}. Say your part, and bring in the one who knows better.` : '', ...more });
   const line = (r, q) => r.team ? r.id + '-' + q.id : q.id;
   const put = (r, m) => { r.chat.push(m); if (here(r)) bubble(m); touch(r); return m; }; hooks.put = put; hooks.seek = seeking;
   /** One go at the brain: q answers in r's chat. Gives back what he said. */
   const turn = async (r, q, what, more, again = 0) => {
     const face = r.team ? r.m.find(m => m.of === q) : q, by = r.team || q !== r ? q.name : undefined, token = r.token = {}, out = [], calls = [], trips = []; let first = true;
-    r.now = face; r.liveId = line(r, q); busy(r, true); face.look = null; if (face.actor.name !== 'think') face.actor.play('think');
+    r.now = face; r.liveId = line(r, q); busy(r, true); face.look = null; if (face.actor.name !== 'think') face.actor.play('think'); const list3 = other(r, q); if (list3 && guest) { if (q !== r) guest.quiet = 0; list3.look = q === r ? [-.75, 0] : [.75, 0]; }
     const calm = () => { seeking(r); if (first) { first = false; if (['think', 'search', 'worried'].includes(face.actor.name)) face.actor.play('idle'); } }, on = a => {
       if (r.token !== token) return;
       if (a.heard && what.mine) { what.mine[1] = a.heard; r.last = a.heard; if (what.mine.d) { what.mine.d.replaceChildren(); words(what.mine.d, a.heard); } save(); }
@@ -51,11 +52,11 @@ if (real) {
       else if (a.react) { calm(); const m = r.chat.findLast(m => m[0] === 'mine'); if (m && REACTS.includes(a.react)) { m[7] = a.react; reacted(r, m); if (!a.also) { out.push(''); face.feel(a.react); } touch(r); } }
       else if (a.reply) { calm(); reply(r, a.reply, null, by); out.push(bareText(a.reply)); touch(r); }
       else if (a.choose) { calm(); const f = moods(a.choose); r.last = bareText(a.choose); put(r, ['ask', r.last, (a.options || []).map(String).slice(0, 4), null, by || null]); if (!here(r)) r.fresh = true; f[0] ? face.feel(f[0]) : face.actor.play('nod'); out.push(r.last); }
-      else if (a.call) calls.push(a); else if (a.browse) trips.push(String(a.browse));
+      else if (a.bye) { if (guest?.r === q) bye(r, q); } else if (a.call) calls.push(a); else if (a.browse) trips.push(String(a.browse));
     };
     const tell = new shell.Channel(); tell.onmessage = on;
     try { await ask('turn', { id: line(r, q), wish: { ...(what.wish || wish(r, q)), ...more }, text: what.text || '', voice: what.voice || [], picture: what.picture || '', tell }); await wait(.03); }
-    finally { if (r.token === token) { calm(); busy(r, false); } }
+    finally { if (list3) list3.look = null; if (r.token === token) { calm(); busy(r, false); } }
     if (r.token === token) for (const c of calls.slice(0, 2)) if (r.token) await called(r, q, c, (what.deep || 0) + 1);
     if (trips[0] && window.WebDoor && r.token === token) {
       busy(r, true); let how = ''; try { const b = await browse(r, q, face, trips[0], ask); how = b.end; put(r, ['did', b.seen.length ? 'Looked at ' + b.seen.slice(0, 2).join(' and ') : 'Back from Rocky Browser', `The job was: ${trips[0]}\nWhat it says: ${b.end || 'nothing'}`]); }
@@ -64,38 +65,40 @@ if (real) {
     }
     return out.join('\n');
   };
-  /** Somebody else rolls in, answers, and rolls out. */
-  const YAP = 4, called = async (r, q, c, deep = 1) => {   // in a team they can answer each other, this many times at most
+  /** Somebody else rolls in and stays for a bit. They can answer each other, and you. */
+  const visit2 = async (r, g) => { if (g === r || !here(r) || (guest?.r === g && !guest.off)) return wait(.6); if (guest) { if (!guest.off) leave(r); await wait(1.7); } come(r, g, () => {}); await wait(1.6); };
+  const YAP = 4, called = async (r, q, c, deep = 1) => {   // they can answer each other, this many times at most
     const name = String(c.call || '').replace(/^@/, '').toLowerCase(), g = (r.team ? r.m.map(m => m.of) : solo()).find(x => x !== q && x.name.toLowerCase() === name); if (!g) return;
-    if (!r.team) come(r, g, () => {}); const w = wish(r, g, { called: q.name, can: ['sounds', ...(r.team ? [deep < YAP ? 'pass' : 'last'] : [])] }), text = `(${q.name} asks you) ${c.message}`; busy(r, true); await wait(r.team ? .5 : 1.6); if (!here(r)) guest = null;
-    try { await turn(r, g, { text, wish: w, deep }); } finally { bye(r, g); }
+    const token = r.token; busy(r, true); r.team ? await wait(.5) : await visit2(r, g); if (r.token !== token) return;      // you pressed stop
+    await turn(r, g, { text: `(${q.name} asks you) ${c.message}`, wish: wish(r, g, { called: q.name, can: ['sounds', deep < YAP ? 'pass' : 'last', ...(r.team ? [] : ['stay'])] }), deep });
   };
-  const bye = (r, g) => after(2, () => { if (guest?.r === g) { r.actor.play('nod'); leave(r); } });
   const lead = (r, t) => { if (!r.team) return r; const own = r.m.map(m => m.of), low = t.toLowerCase(), last = r.chat.findLast(m => m[4])?.[4]; return own.find(q => low.includes(q.name.toLowerCase())) || own.find(q => q.name === last) || own[0]; };
   const run = async (r, what) => {
     r.pending = what; try {
-      if (what.to && !r.team) { come(r, what.to, () => {}); await wait(1.5); await turn(r, what.to, { ...what, wish: { ...what.wish, called: r.name, can: ['sounds'] } }); bye(r, what.to); }
-      else await turn(r, what.to || lead(r, what.text || ''), what);
+      if (what.to && !r.team) { busy(r, true); await visit2(r, what.to); if (r.pending === what) await turn(r, what.to, what); }
+      else { await turn(r, what.to || lead(r, what.text || ''), what); if (guest && !r.team && here(r) && (guest.quiet = (guest.quiet || 0) + 1) > 3) bye(r, guest.r); }      // nobody talked to him for a while
       r.pending = null; touch(r);
     } catch (e) {
-      if (guest) leave(r); if (e === 'stopped') { r.pending = null; return; } if (e === 'signed out') { ask('sign_out').finally(leaveAll); return; }
+      if (e === 'stopped') { r.pending = null; return; } if (e === 'signed out') { ask('sign_out').finally(leaveAll); return; }
       if (e === 'offline') { if (here(r)) offline(r); return lookout(); }
       (r.now || r).feel('awkward'); const m = ['oops', String(e).slice(0, 160)]; if (here(r)) bubble(m); r.last = m[1];
     }
   };
   hooks.hand = (r, q) => run(r, { text: `(They handed Rocky Browser to you. It is open on ${web.title ? web.title + ', ' : ''}${web.url}. Take it with browse right now and go on with the last job from there. The page is already open.)`, to: r.team ? q : undefined });
   hooks.again = d => { d.remove(); const r = hero.r; if (r.pending && !r.busy) run(r, r.pending); };
-  hooks.chose = (r, o) => { if (toldWeb(r, o)) return touch(r); const q = r.team ? r.m.map(m => m.of).find(x => x.name === r.chat.findLast(m => m[0] === 'ask')?.[4]) : null; r.last = o; touch(r); after(.5, () => run(r, { text: o, to: q || undefined })); };
+  hooks.chose = (r, o) => { if (toldWeb(r, o)) return touch(r); const by = r.chat.findLast(m => m[0] === 'ask')?.[4], q = r.team ? r.m.map(m => m.of).find(x => x.name === by) : guest?.r.name === by ? guest.r : null; r.last = o; touch(r); after(.5, () => run(r, { text: o, to: q || undefined })); };
   hooks.said = r => touch(r); hooks.marked = r => { save(); };
   hooks.born = r => { r.id = newId(); r.chat = [['day', Date.now()]]; touch(r); talk(r); after(.7, async () => { let ok = false; const count = r.chat.length; try { await turn(r, r, { text: '(You were just made, this very second. In one short line, say hi the way only you would.)' }); ok = r.chat.length > count; } catch {} if (!ok) reply(r, `[[>>happy]] Hey. I'm ${r.name}. What are we making?`); }); };
   hooks.send = () => {
-    const r = hero.r; if (r.busy) { r.token = null; ask('stop', { id: r.liveId }); if (guest) ask('stop', { id: guest.r.id }); if (web.by?.r === r) web.by.stop(); busy(r, false); r.now?.actor.play('no'); if (guest) after(.5, () => leave(r)); r.pending = null; return; }
+    const r = hero.r; if (r.busy) { r.token = null; ask('stop', { id: r.liveId }); if (web.by?.r === r) web.by.stop(); busy(r, false); r.now?.actor.play('no'); r.pending = null; return; }
     if (rec) return stopMic(true); const typed = $('#text').value.trim(), q = to, t = q ? '@' + q.name + ' ' + typed : typed, f = held; if (!typed && !f && !q) return;
     $('#text').value = ''; clearTo(); hold2(null); $('#say').classList.remove('can'); push(r, { t, typed, q, f });
   };
+  /** With two of them in the chat: the one you name, or else the one who talked last. */
+  const spoken = (r, t) => { const g = other(r, r); if (!g) return; const low = t.toLowerCase(), has = q => low.includes(q.name.toLowerCase()); return has(g) || (!has(r) && r.chat.findLast(m => m[0] === 'his' || m[0] === 'ask')?.[4] === g.name) ? g : undefined; };
   const push = (r, { t, typed, q, f, voice, len }) => {
     if (!r.chat.length || Date.now() - (r.at || 0) > 36e5) put(r, ['day', Date.now()]);
-    const named2 = q || (!r.team && solo().find(x => x !== r && t?.includes('@' + x.name))) || undefined, w = wish(r, named2 || lead(r, t || ''));                  // before the new message goes in: the record is only what came before
+    const named2 = q || (!r.team && solo().find(x => x !== r && t?.includes('@' + x.name))) || spoken(r, t || '') || undefined, w = wish(r, named2 || lead(r, t || ''));                  // before the new message goes in: the record is only what came before
     const mine = put(r, ['mine', voice ? 'Voice, ' + len : f?.text !== undefined ? f.name + (t ? '\n' + t : '') : t || '', null, null, null, 0, f?.small || null]); r.last = mine[1] || 'Photo'; r.look = [.5, -.15]; after(.5, () => r.look = null);
     run(r, { mine, voice, wish: w, to: r.team ? (q ? (q.of || q) : undefined) : named2, text: voice ? '' : f?.text !== undefined ? `The file "${f.name}":\n\`\`\`\n${f.text}\n\`\`\`\n${typed || 'Take a look.'}` : typed || t || 'Look at this picture.', picture: f?.big || '' });
   };
@@ -140,7 +143,7 @@ if (real) {
   };
   hooks.quiet = () => { const d = deck; deck = null; if (d) { d.c.close(); if (!d.done) ask('stop', { id: 'voice' }); } };
   hooks.tick = () => {
-    const d = deck; if (d && speech.on) { d.a.getFloatTimeDomainData(d.bin); let s = 0; for (const v of d.bin) s += v * v; speech.r.level = clamp(Math.sqrt(s / 512) * 5); if (d.done && d.c.currentTime > d.at + .08) hush2(); }
+    const d = deck; if (d && speech.on) { d.a.getFloatTimeDomainData(d.bin); let s = 0; for (const v of d.bin) s += v * v; speech.r.level = clamp(Math.sqrt(s / 512) * 5); if (d.done && d.c.currentTime > d.at + .08) hush2(true); }
     if (rec && hear !== null) $('#mic').style.boxShadow = `0 0 0 ${clamp((rec.loud || 0) * 14, 0, 7)}px #ff5f5722`; else if ($('#mic').style.boxShadow) $('#mic').style.boxShadow = '';
   };
 

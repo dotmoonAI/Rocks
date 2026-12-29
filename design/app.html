@@ -251,8 +251,13 @@ class Rock {
     return this.p = p;
   }
   paint(cv, w, h, x, y, R, gear = this.gear, p = this.p) {                                    // w, h, x, y, R in css pixels
-    const r = Math.min(devicePixelRatio || 1, 3), W = Math.round(w * r), H = Math.round(h * r), c = cv.getContext('2d'); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const r = Math.min(devicePixelRatio || 1, 3), W = Math.round(w * r), H = Math.round(h * r), k = this.key(p, gear, R * r) + [W, H, Math.round(x * r * 8), Math.round(y * r * 8)]; if (cv.key === k) return; cv.key = k; const c = cv.getContext('2d'); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); this.ink(c, r, { ...p, x: p.x + (x - w / 2) / R }, 0, 0, W, H, (y - h / 2) * r, R, gear);
+  }
+  /** How he looks, to about a quarter of a pixel. When that is the same as last time, nobody has to draw him again: that is most of the time, and it keeps a long list fast. */
+  key(p, gear, k) {
+    const q = v => Math.round(v * k * 4), t = gear.time || 0; let s = hex(this.tint) + q(1) + ',' + gear.shape + gear.shine + gear.shades + gear.logo; for (const i in REST) s += ',' + q(i === 'yaw' || i === 'orb' ? wrap(p[i]) : p[i]);
+    for (const i in GEAR) if (gear[i]) s += i + q(gear.pop[i] ?? 1); if (gear.brush) s += '|' + q(.07 * Math.sin(t * 1.9) + .03 * Math.sin(t * 3.7)) + q(.05 * Math.cos(t * 1.4)); if (gear.laptop) s += '|' + q(.008 * Math.sin(t * 2.1)); return p.glass ? s + '|' + Math.floor(t * 8) % 4 : s;
   }
   /** Straight onto a bigger canvas, with his middle at x, y. */
   put(c, r, x, y, R, gear = this.gear, p = this.p) { const S = Math.ceil(R * (gear.hat || gear.laptop || gear.brush ? 3.9 : 2.7) * r / 2) * 2, X = Math.round(x * r - S / 2), Y = Math.round(y * r - S / 2); this.ink(c, r, p, X, Y, S, S, 0, R, gear); }
@@ -268,7 +273,7 @@ class Team {
   get look() { return this.m[0]?.look; } set look(v) { this.m?.forEach(r => r.look = v); }
   step(dt) { const at = { 1: [[0, 0, 1]], 2: [[-.55, 0, .56], [.55, 0, .56]], 3: [[0, -.52, .52], [-.59, .46, .52], [.59, .46, .52]], 4: [[-.52, -.52, .47], [.52, -.52, .47], [-.52, .52, .47], [.52, .52, .47]] }[Math.min(4, this.m.length)] || []; this.m.forEach((r, i) => { r.step(dt); const [x, y, k] = at[i] || at[0]; if (r.shown === 1) { r.ox = x; r.oy = y; r.big = k; } else { r.shown = .5; if (r.vbig === undefined) { r.ox = x; r.oy = y; } glide(r, 'ox', x, 9, dt); glide(r, 'oy', y, 9, dt); glide(r, 'big', k, 9, dt); } }); return this.p = { ...REST }; }
   paint(cv, w, h, x, y, R) {
-    const r = Math.min(devicePixelRatio || 1, 3), W = Math.round(w * r), H = Math.round(h * r), c = cv.getContext('2d'); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const r = Math.min(devicePixelRatio || 1, 3), W = Math.round(w * r), H = Math.round(h * r), k = this.m.map(m => m.big && m.p ? m.key(m.p, m.gear, R * m.big * r) + Math.round(m.ox * R * r * 8) + ',' + Math.round(m.oy * R * r * 8) : '').join() + [W, H, R.toFixed(2), Math.round(x * r * 8), Math.round(y * r * 8)]; if (cv.key === k) return; cv.key = k; const c = cv.getContext('2d'); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); if (R > 1) this.m.forEach(m => { if (!m.big || !m.p) return; m.put(c, r, x + m.ox * R, y + m.oy * R, R * m.big); });
   }
 }
@@ -312,7 +317,8 @@ const seat = () => {
   hooks.seated?.();
 };
 const snap = () => { hero.x = hero.tx; hero.y = hero.ty; hero.R = hero.tR; hero.vx = hero.vy = hero.vR = 0; };
-const go = to => { from = screen; screen = to; all('section').forEach(s => s.classList.toggle('on', s.id === to)); body.classList.toggle('day', to === 'off'); body.classList.toggle('nowifi', to === 'off'); shutPops(); hooks.went?.(to); if (to !== 'chat') { guest = null; $('#guest')?.remove(); $('#chat').classList.remove('crew'); } type(false); hero.w = 9; seat(); };
+let went = 0; const homeOn = () => screen === 'home' || (from === 'home' && clock - went < 1.2);      // the list fades out behind you, and then nobody draws it
+const go = to => { from = screen; screen = to; went = clock; all('section').forEach(s => s.classList.toggle('on', s.id === to)); body.classList.toggle('day', to === 'off'); body.classList.toggle('nowifi', to === 'off'); shutPops(); hooks.went?.(to); if (to !== 'chat') { guest = null; $('#guest')?.remove(); $('#chat').classList.remove('crew'); } type(false); hero.w = 9; seat(); };
 const type = on => { body.classList.toggle('typing', on); seat(); };
 const rowSpot = r => { const c = r.cv.getBoundingClientRect(), a = app.getBoundingClientRect(); return [c.left - a.left + c.width / 2 + nudge(r), c.top - a.top + c.height / 2 + 2]; }, rowR = r => r.team ? 25 : (r.wide ? 19 : 23.5) * lerp(1, r.scale, .7), nudge = r => (r.gear.laptop ? 6 : 0) - (r.gear.brush ? 4 : 0);
 
@@ -364,11 +370,13 @@ const enter = () => {
 ['google', 'github', 'email'].forEach(k => $('#' + k).onclick = () => hooks.signIn ? hooks.signIn(k) : enter());
 
 // ---- home: they show how they're doing by moving
+const eyesOn = new IntersectionObserver(L => L.forEach(e => { e.target.away = !e.isIntersecting; }), { rootMargin: '90px' });   // whoever is scrolled away does not get drawn
 const list = fresh => {
+  eyesOn.disconnect();
   hooks.times?.();
   $('#list').classList.toggle('fresh', !!fresh);
   $('#home').classList.remove('find'); $('#q').value = ''; $('#none').classList.remove('on');
-  $('#list').replaceChildren(...rocks.map((r, i) => { const [li, b, cv, dot, d, top, n, s, t] = ['li', 'button', 'canvas', 'i', 'div', 'p', 'b', 'span', 'time'].map(x => document.createElement(x)); n.textContent = r.name; s.textContent = r.last; t.textContent = r.when; top.append(n); if (r.tag) { const e = document.createElement('em'); e.textContent = r.tag; top.append(e); } top.append(t); d.append(top, s); dot.className = 'dot'; b.append(cv, ...((real ? !r.fresh : r.team || r.busy || ['Mon', 'Sun'].includes(r.when)) ? [] : [dot]), d); b.style.setProperty('--i', i); b.classList.toggle('new', !!r.fresh); li.append(b); r.cv = cv; r.li = li; r.born = fresh ? clock + .35 + i * .055 : -9; b.onclick = () => open(r); return li; }));
+  $('#list').replaceChildren(...rocks.map((r, i) => { const [li, b, cv, dot, d, top, n, s, t] = ['li', 'button', 'canvas', 'i', 'div', 'p', 'b', 'span', 'time'].map(x => document.createElement(x)); n.textContent = r.name; s.textContent = r.last; t.textContent = r.when; top.append(n); if (r.tag) { const e = document.createElement('em'); e.textContent = r.tag; top.append(e); } top.append(t); d.append(top, s); dot.className = 'dot'; b.append(cv, ...((real ? !r.fresh : r.team || r.busy || ['Mon', 'Sun'].includes(r.when)) ? [] : [dot]), d); b.style.setProperty('--i', i); b.classList.toggle('new', !!r.fresh); li.append(b); r.cv = cv; r.li = li; eyesOn.observe(li); r.born = fresh ? clock + .35 + i * .055 : -9; b.onclick = () => open(r); return li; }));
 };
 const ease = getComputedStyle(document.documentElement).getPropertyValue('--sp');
 const sift = () => {                                                                          // the ones left over slide together
@@ -429,8 +437,8 @@ const act = (k, m, b) => {
   const v = k === 'up' ? 1 : -1; m[5] = m[5] === v ? 0 : v; lit(m); if (m[5]) { b.firstChild.animate([{ scale: .6 }, { scale: 1 }], { duration: 420, easing: ease }); r.feel(v > 0 ? ['love', 'happy', 'proud', 'shy'][Math.floor(Math.random() * 4)] : ['sorry', 'sad', 'awkward'][Math.floor(Math.random() * 3)]); } hooks.marked?.(r, m);
 };
 // his voice. In the demo he only moves; in the app live.js gives him the sound
-const speech = { m: null, r: null, on: false }, hush2 = () => { const { m, r } = speech; hooks.quiet?.(); if (r) r.level = 0; Object.assign(speech, { m: null, r: null, on: false }); if (m) lit(m); };
-const speakUp = (m, r) => { if (speech.m) hush2(); Object.assign(speech, { m, r, on: !hooks.speak }); r.mood = m[7]; lit(m); if (hooks.speak) return hooks.speak(m, r); const end = clock + clamp(m[1].length / 15, 1.4, 9), beat = () => { if (speech.m !== m) return; if (clock > end) return hush2(); r.level = .25 + Math.random() * .75; after(.09 + Math.random() * .1, beat); }; beat(); };
+const speech = { m: null, r: null, on: false, next: [] }, hush2 = done => { const { m, r } = speech; if (done !== true) speech.next.length = 0; hooks.quiet?.(); if (r) r.level = 0; Object.assign(speech, { m: null, r: null, on: false }); if (m) lit(m); };
+const speakUp = (m, r) => { if (speech.m) hush2(); Object.assign(speech, { m, r, on: !hooks.speak }); r.mood = m[7]; lit(m); if (hooks.speak) return hooks.speak(m, r); const end = clock + clamp(m[1].length / 15, 1.4, 9), beat = () => { if (speech.m !== m) return; if (clock > end) return hush2(true); r.level = .25 + Math.random() * .75; after(.09 + Math.random() * .1, beat); }; beat(); };
 const settle = (b, keep) => { b.disabled = true; if (keep) { b.firstChild.style.display = 'none'; b.insertAdjacentHTML('beforeend', tick); } else b.style.display = 'none'; };
 const choose = (b, o) => {
   const box = b.parentNode, h = box.offsetHeight, r = hero.r; [...box.children].forEach(q => settle(q, q === b)); box.animate([{ height: h + 'px' }, { height: box.offsetHeight + 'px' }], { duration: 440, easing: 'cubic-bezier(.2,.8,.2,1)' });
@@ -439,7 +447,7 @@ const choose = (b, o) => {
 };
 const reply = (r, text, act, by) => {
   const f = moods(text), t = bareText(text), m = ['his', t, null, null, by || null, 0, null, f[0] || null, aloud(text)], who = by ? r.m?.find(q => q.name === by) || (guest?.r.name === by ? guest.r : r) : r; r.chat.push(m); r.last = t; r.when = 'now';
-  if (hero.r === r && screen === 'chat') { bubble(m); if (r.always || who.of?.always) after(.1, () => speakUp(m, who)); } else r.fresh = true; if (f.length) f.slice(0, 3).forEach((k, i) => i ? after(i * 2.4, () => who.feel(k)) : who.feel(k)); else if (act) who.actor.play(act); hooks.said?.(r, m); return m;
+  if (hero.r === r && screen === 'chat') { bubble(m); if (r.always || who.always || who.of?.always) speech.next.push([m, who]); } else r.fresh = true; if (f.length) f.slice(0, 3).forEach((k, i) => i ? after(i * 2.4, () => who.feel(k)) : who.feel(k)); else if (act) who.actor.play(act); hooks.said?.(r, m); return m;
 };
 const busy = (r, on) => { r.busy = on; if (!on) seeking(r); if (hero.r !== r) return; $('#say').classList.toggle('busy', on); $('#send').setAttribute('aria-label', on ? 'Stop' : 'Send'); };
 let job = null;
@@ -450,7 +458,9 @@ const GAP = 48, come = (r, q, f) => {
   guest = { r: q, cv, x: W() - 60, tx: 0, in: false }; $('#chat').classList.add('crew'); r.look = [.75, 0]; const n = ['did', q.name + ' rolled in']; r.chat.push(n); bubble(n); after(.85, () => { if (guest?.r === q) { for (const k in GEAR) q.since[k] = 0; guest.in = true; } }); after(1.5, () => { if (guest?.r === q) f(); });
 };
 const leave = r => { const g = guest; if (!g) return; g.r.look = [.6, 0]; after(.35, () => { g.in = false; g.tx = W() + 40; r.look = [.75, 0]; }); after(1.5, () => { if (guest === g) { guest = null; g.cv.remove(); $('#chat').classList.remove('crew'); } g.r.look = r.look = null; }); };
-const call = (r, q, text) => come(r, q, () => { r.look = [.75, .05]; work(r, 3, () => { reply(r, text, null, q.name); q.actor.play('nod'); q.look = null; after(1.5, () => { r.actor.play('nod'); leave(r); }); }, q); r.look = [.75, .05]; });
+/** Time to go, but never in the middle of a word. */
+const bye = (r, g) => { const wait = () => { if (guest?.r !== g || guest.off) return; if (speech.r === g || speech.next.some(x => x[1] === g)) return after(.4, wait); guest.off = true; r.actor.play('nod'); leave(r); }; after(1.2, wait); };
+const call = (r, q, text) => come(r, q, () => { r.look = [.75, .05]; work(r, 3, () => { reply(r, text, null, q.name); q.actor.play('nod'); q.look = null; after(1.5, () => bye(r, q)); }, q); r.look = [.75, .05]; });
 const PART = 120, drawn = r => r.chat.slice(r.skip).forEach(m => { bubble(m, true); if (m[0] === 'mine' && m[7]) reacted(r, m, true); });
 log.onscroll = () => { const r = hero.r; if (screen !== 'chat' || !r?.skip || log.scrollTop > 200) return; const h = log.scrollHeight, t = log.scrollTop, d = acts.d?.msg; r.skip = Math.max(0, r.skip - PART); log.replaceChildren(crew); acts.el = acts.d = null; drawn(r); putActs(d?.d || lastHis()); log.scrollTop = t + log.scrollHeight - h; };
 const talk = r => { hush2(); log.replaceChildren(crew); acts.el = acts.d = null; clearTo(); $('#who').textContent = r.name; $('#on').hidden = !!r.team; $('#text').placeholder = 'Ask ' + r.name; r.skip = Math.max(0, r.chat.length - PART); drawn(r); log.scrollTop = 1e6; putActs(lastHis()); busy(r, r.busy && (real || !r.team)); if (r.busy) seeking(r, r.seeks); after(.02, () => log.scrollTop = 1e6); };
@@ -561,23 +571,23 @@ const hcv = $('#hero'), fl = $('#flood');
 const tickAll = dt => Rock.together(() => tick1(dt)), tick1 = dt => {
   clock += dt; const due = jobs.filter(j => j.at <= clock); jobs = jobs.filter(j => j.at > clock); due.forEach(j => j.f());
   if ($('#in').classList.contains('on')) { if (clock >= story.drop) physics(dt); paintPile(dt); }
-  if (screen === 'home' || from === 'home') rocks.forEach(r => { if (!r.cv?.isConnected || r === guest?.r) return; const mine = r === hero.r && !hero.hide; if (!mine) { r.step(dt); r.paint(r.cv, 80, 78, 40 + nudge(r), 41, rowR(r) * spring((clock - r.born) / .8)); } r.cv.style.opacity = mine ? 0 : 1; });
+  if (homeOn()) rocks.forEach(r => { if (!r.cv?.isConnected || r === guest?.r) return; const mine = r === hero.r && !hero.hide; if (!mine) { r.step(dt); if (!r.li?.away) r.paint(r.cv, 80, 78, 40 + nudge(r), 41, rowR(r) * spring((clock - r.born) / .8)); } if (r.cv.mine !== mine) { r.cv.mine = mine; r.cv.style.opacity = mine ? 0 : 1; } });
   if (screen === 'off') play(dt);
   const r = hero.r; hcv.style.display = !r || hero.hide ? 'none' : 'block'; if (!r || hero.hide) { fl.style.display = 'none'; return; }
   if (still) snap(); else { const w = screen === 'off' && game.on ? 11 : hero.w; for (const k of ['x', 'y', 'R']) glide(hero, k, hero['t' + k], w, dt); }
   if (flood.on) { if (flood.tF < 300) flood.tF = Math.min(flood.tF, hero.tR); glide(flood, 'F', flood.tF, hero.w + (flood.tF > 400 ? -.8 : .6), dt); if (flood.tF < 300 && flood.F <= hero.R * 1.004) flood.on = false; }
   const lit = flood.on && flood.F > hero.R; fl.style.display = lit ? 'block' : 'none'; if (lit) { fl.style.background = hex(r.tint); fl.style.transform = `translate(${hero.x}px,${hero.y}px) scale(${flood.F / 100})`; } $('#bar').classList.toggle('ink', lit && flood.F > 400);
-  const p = r.step(dt), bw = Math.min(W(), 480), R = Math.max(0, hero.R), bh = 460; let gear = r.gear, q = p, y = hero.y;
+  const p = r.step(dt), R = Math.max(0, hero.R), room = Math.ceil(R * 4.6 / 48) * 48 + 48, bw = Math.min(W(), 480, room), bh = Math.min(460, room); let gear = r.gear, q = p, y = hero.y;
   if (screen === 'in') { story.lid = (story.lid || 0) + (story.eyes - (story.lid || 0)) * (1 - Math.exp(-dt * 7)); q = { ...p, x: 0, y: 0, size: 1, roll: story.white && !story.gone ? p.roll + story.white.turn : p.roll * .4, lidL: Math.min(p.lidL, story.lid), lidR: Math.min(p.lidR, story.lid) }; }
   if (screen === 'off' && game.on) { gear = { ...gear, hat: false, laptop: false, brush: false }; q = { ...p, roll: (game.dead ? p.roll : 0) + game.turn, x: 0, y: 0, size: 1 }; y -= game.y; }
   else if (screen === 'off') q = { ...p, y: 0, size: 1 };
   r.paint(hcv, bw, bh, bw / 2, bh / 2, R, gear, q); hcv.style.width = bw + 'px'; hcv.style.height = bh + 'px'; hcv.style.transform = `translate(${hero.x - bw / 2}px,${y - bh / 2}px)`;
   if (screen === 'chat' && mini.isConnected) r.paint(mini, 88, 58, 44, r.team ? 32 : 34, r.team ? 24 : (r.wide ? 15 : 17) * lerp(1, r.scale, .5), r.gear, p);
-  hooks.tick?.(dt);
+  hooks.tick?.(dt); if (!speech.m && speech.next.length) speakUp(...speech.next.shift());   // nobody talks over somebody else
   if (guest) { const g = guest, q = g.r, GRR = (q.wide ? 15 : 17) * lerp(1, q.scale, .5), rolling = !g.in; glide(g, 'x', g.tx, 5.2, dt); const o = q.step(dt), G = rolling ? { ...q.gear, hat: false, laptop: false, brush: false } : q.gear; q.paint(g.cv, 88, 58, 44, 34, GRR, G, { ...o, roll: o.roll + g.x / GRR }); g.cv.style.transform = `translateX(${g.x}px)`; }
-  if ($('#at').classList.contains('on')) all('#at button').forEach(b => { const q = named(b.dataset.n); if (q !== guest?.r && screen === 'chat' && from !== 'home') q.step(dt); if (q.p) { q.look = [-.1, .4]; q.paint(b.firstChild, 58, 48, 29 + nudge(q) * .6, 26, (q.wide ? 12 : 15) * lerp(1, q.scale, .6)); } }); else if (picks.was) rocks.forEach(q => q !== hero.r && q !== guest?.r && (q.look = null)); picks.was = $('#at').classList.contains('on');
+  if ($('#at').classList.contains('on')) all('#at button').forEach(b => { const q = named(b.dataset.n); if (q !== guest?.r && screen === 'chat' && !homeOn()) q.step(dt); if (q.p) { q.look = [-.1, .4]; q.paint(b.firstChild, 58, 48, 29 + nudge(q) * .6, 26, (q.wide ? 12 : 15) * lerp(1, q.scale, .6)); } }); else if (picks.was) rocks.forEach(q => q !== hero.r && q !== guest?.r && (q.look = null)); picks.was = $('#at').classList.contains('on');
   if (hear !== null) { const t = since(hear); if ($('#mic').textContent !== t) $('#mic').textContent = t; }
-  app.style.setProperty('--his', hex(r.tint)); app.style.setProperty('--his-ink', light(hex(r.tint)) < .3 ? '#8f9bff' : hex(r.tint)); app.style.setProperty('--on-his', inkOn(r.body));
+  const his = hex(r.tint); if (app.his !== his + r.body) { app.his = his + r.body; app.style.setProperty('--his', his); app.style.setProperty('--his-ink', light(his) < .3 ? '#8f9bff' : his); app.style.setProperty('--on-his', inkOn(r.body)); }
 };
 
 // ---- the pretend keyboard
