@@ -15,7 +15,8 @@ const cut = (v: unknown, n: number) => String(v ?? '').replace(/\s+/g, ' ').trim
 export type Wish = { step?: unknown; rock?: unknown; about?: unknown; team?: unknown; notes?: unknown; good?: unknown; bad?: unknown; read?: unknown; voice?: unknown; chat?: unknown; now?: unknown; called?: unknown; search?: unknown; look?: unknown; react?: unknown; vault?: unknown; hands?: unknown; ears?: unknown };
 
 // What he can feel. The app plays it on his face, so the names have to match the ones in index.html.
-export const MOODS = 'happy laugh love excited party proud smug wink cool thanks relieved calm surprised shocked curious confused hmm focused idea determined sad cry sorry worried scared shy awkward angry annoyed eyeroll suspicious bored sleepy dizzy yuck hungry nod no'.split(' ');
+import { MOODS } from './mind.js';
+export { MOODS };
 export const VOICES = 'Puck Charon Kore Fenrir Leda Orus Aoede Zephyr Callirrhoe Autonoe Enceladus Iapetus Umbriel Algieba Despina Erinome Algenib Rasalgethi Laomedeia Achernar Alnilam Schedar Gacrux Pulcherrima Achird Zubenelgenubi Vindemiatrix Sadachbia Sadaltager Sulafat'.split(' ');
 const list = (v: unknown, n: number, long: number) => (Array.isArray(v) ? v : []).slice(-n).map(x => cut(x, long)).filter(Boolean);
 
