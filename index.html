@@ -88,7 +88,8 @@ const spring = p => p <= 0 ? 0 : 1 - (1 + 7 * p) * Math.exp(-7 * p);            
 const on = (t, a, b, i = .4, o = .5) => spring((t - a) / i) - spring((t - b) / o);
 const steps = (t, list, dur) => list.reduce((v, k, i) => i ? v + (k[1] - list[i - 1][1]) * spring((t - k[0]) / (k[2] || dur)) : k[1], 0);
 const blink = (t, times, len = .24) => times.reduce((o, b) => { const p = (t - b) / len; return p <= 0 || p >= 1 ? o : Math.min(o, p < .4 ? 1 - mj(p / .4) : mj((p - .4) / .6)); }, 1);
-const REST = { x: 0, y: 0, yaw: 0, pitch: 0, roll: 0, lidL: 1, lidR: 1, size: 1, happy: 0, split: 0, orb: 0, d0: 0, d1: 0, d2: 0 };
+const REST = { x: 0, y: 0, yaw: 0, pitch: 0, roll: 0, lidL: 1, lidR: 1, size: 1, happy: 0, split: 0, orb: 0, d0: 0, d1: 0, d2: 0, top: 0, low: 0, slant: 0, heart: 0, tear: 0 };
+const up = (t, dur, i = .42, o = .5) => on(t, 0, dur - o - .12, i, o), wave = (t, hz, late = 0) => Math.sin((t - late) * TAU * hz);   // a feeling comes in, stays, and lets go
 
 const ANIMS = {
   // Calm and a bit curious: uneven glances over a slow float. Never fully parked.
@@ -129,6 +130,47 @@ const ANIMS = {
     return { ...REST, happy: glad, roll: .2 * tilt, x: .04 * tilt, pitch: .1 * on(t, .04, .4) - .1 * tilt, yaw: .1 * tilt, size: 1 + .06 * glad, lidL: o, lidR: o };
   } }
 };
+
+// Moods. The AI picks one with a hidden [[>>mood]] in what it writes. f gets the time and how much he feels it, from 0 to 1.
+const MOODS = {
+  happy: [2.6, (t, k) => ({ happy: k, pitch: -.14 * k, roll: .1 * wave(t, .55) * k, x: .03 * wave(t, .55, .1) * k, size: 1 + .05 * k })],
+  laugh: [2.8, (t, k) => { const h = k * (1 - mj((t - 1.5) / .9) * .75); return { happy: k, pitch: -.3 * k + .1 * wave(t, 4.6) * h, y: .035 * wave(t, 4.6, .03) * h, roll: .16 * k + .03 * wave(t, 4.6, .06) * h, size: 1 + .05 * k }; }],
+  love: [3.2, (t, k) => ({ heart: k, size: 1 + .2 * k + .07 * Math.pow(Math.max(0, wave(t, 1.15)), 3) * k, roll: .13 * wave(t, .4) * k, pitch: -.08 * k })],
+  excited: [2.6, (t, k) => ({ size: 1 + .2 * k, pitch: -.16 * k + .05 * wave(t, 3.4) * k, roll: .1 * wave(t, 1.7) * k, x: .04 * wave(t, 1.7, .05) * k, y: .02 * wave(t, 3.4) * k })],
+  party: [3.4, (t, k) => ({ yaw: TAU * mj((t - .15) / 1.15), happy: on(t, 1.1, 2.7, .3, .45), roll: .22 * wave(t, .95) * k, x: .1 * wave(t, .95, .08) * k, size: 1 + .06 * k })],
+  proud: [2.8, (t, k) => ({ pitch: -.34 * k, roll: -.06 * k, lidL: 1 - k, lidR: 1 - k, size: 1 + .05 * k, y: -.02 * k })],
+  smug: [2.8, (t, k) => ({ top: .42 * k, low: .22 * k, yaw: .24 * k, roll: .12 * k, pitch: -.12 * k })],
+  wink: [1.9, (t, k) => ({ lidR: 1 - on(t, .34, .82, .16, .24), roll: .15 * k, yaw: .1 * k, size: 1 + .05 * k })],
+  cool: [2.6, (t, k) => ({ top: .5 * k, pitch: -.1 * k + .13 * on(t, .7, 1.05, .3, .4), roll: -.08 * k, yaw: -.12 * k })],
+  thanks: [2.8, (t, k) => ({ happy: k, pitch: .3 * on(t, .25, 1.25, .5, .6) - .05 * k, y: .05 * on(t, .3, 1.25, .5, .6), roll: .05 * k })],
+  relieved: [2.8, (t, k) => ({ lidL: 1 - on(t, .1, 1.5, .4, .5), lidR: 1 - on(t, .1, 1.5, .4, .5), pitch: -.18 * on(t, 0, .6, .4, .7) + .14 * on(t, .8, 1.9, .8, .7), y: .04 * on(t, .8, 1.9, .8, .7), happy: on(t, 1.75, 2.3, .3, .4) })],
+  calm: [3.2, (t, k) => ({ low: .26 * k, top: .18 * k, y: .02 * wave(t, .35) * k, roll: .05 * wave(t, .35) * k })],
+  surprised: [2.2, (t, k) => ({ size: 1 + .26 * k, pitch: -.12 * k, y: -.03 * k })],
+  shocked: [2.6, (t, k) => ({ size: 1 + .34 * k, x: .012 * wave(t, 9) * k, yaw: .02 * wave(t, 9) * k, pitch: -.05 * k, lidL: blink(t, [1.3, 1.62]), lidR: blink(t, [1.3, 1.62]) })],
+  curious: [2.8, (t, k) => ({ roll: .27 * k, yaw: .2 * k, pitch: -.1 * k, size: 1 + .1 * k, lidL: blink(t, [1.25]), lidR: blink(t, [1.25]) })],
+  confused: [3, (t, k) => ({ roll: .24 * (on(t, .05, 1.1, .4, .45) - on(t, 1.35, 2.4, .4, .45)), yaw: .14 * (on(t, .05, 1.1, .4, .45) - on(t, 1.35, 2.4, .4, .45)), top: .22 * k, slant: -.5 * k, lidL: blink(t, [1.2]), lidR: blink(t, [1.2]) })],
+  hmm: [3, (t, k) => ({ yaw: .3 * k, pitch: -.32 * k, roll: .08 * k, low: .2 * k, top: .12 * k, lidL: blink(t, [1.5]), lidR: blink(t, [1.5]) })],
+  focused: [2.8, (t, k) => ({ top: .3 * k, low: .24 * k, slant: .4 * k, pitch: .1 * k, size: 1 + .04 * k })],
+  idea: [2.4, (t, k) => ({ pitch: -.26 * k, size: 1 + .24 * k, y: -.04 * k, lidL: blink(t, [.03], .34), lidR: blink(t, [.03], .34), roll: .06 * wave(t, 1.3) * k })],
+  determined: [2.4, (t, k) => ({ slant: .85 * k, top: .24 * k, pitch: .06 * k - .1 * on(t, .5, 1.5, .3, .5), size: 1 + .08 * k })],
+  sad: [3.2, (t, k) => ({ slant: -1 * k, top: .3 * k, pitch: .24 * k, roll: -.09 * k, y: .04 * k, size: 1 + .04 * k })],
+  cry: [3.8, (t, k) => ({ slant: -1.1 * k, top: .26 * k, low: .1 * k, pitch: .12 * k + .025 * wave(t, 3.2) * k, y: .03 * k, size: 1 + .12 * k, tear: clamp((t - .5) / 2.5) })],
+  sorry: [3, (t, k) => ({ slant: -.9 * k, top: .26 * k, pitch: .3 * on(t, .1, 1.3, .5, .7) + .02 * k, roll: .12 * k, size: 1 + .12 * on(t, 1.5, 2.3, .4, .4) })],
+  worried: [2.8, (t, k) => ({ slant: -.8 * k, top: .16 * k, size: 1 + .1 * k, yaw: .22 * (on(t, .3, .95, .3, .3) - on(t, 1.15, 1.9, .3, .4)), y: .01 * wave(t, 5) * k })],
+  scared: [2.8, (t, k) => ({ size: 1 - .24 * k, slant: -.5 * k, top: .06 * k, x: .018 * wave(t, 8) * k, roll: .02 * wave(t, 8, .03) * k, pitch: .1 * k, y: .05 * k })],
+  shy: [3, (t, k) => ({ yaw: -.5 * k, pitch: .2 * k, roll: -.16 * k, low: .2 * k, lidL: 1 - .9 * on(t, 1.2, 1.7, .2, .3), lidR: 1 - .9 * on(t, 1.2, 1.7, .2, .3), size: 1 + .06 * k })],
+  awkward: [3, (t, k) => ({ yaw: .55 * (on(t, .2, 1.2, .25, .3) - on(t, 1.35, 2.3, .25, .4)), pitch: -.04 * k, size: 1 - .1 * k })],
+  angry: [2.8, (t, k) => ({ slant: 1.25 * k, top: .34 * k, pitch: .14 * k, x: .008 * wave(t, 10) * k, size: 1 + .06 * k })],
+  annoyed: [2.6, (t, k) => ({ top: .5 * k, slant: .35 * k, yaw: -.3 * k, pitch: .04 * k })],
+  eyeroll: [2.4, (t, k) => { const a = mj((t - .2) / 1.25) * Math.PI; return { yaw: -.42 * Math.cos(a) * k, pitch: -.42 * Math.sin(a) * k, top: .22 * k, roll: .05 * k }; }],
+  suspicious: [3, (t, k) => ({ top: .44 * k, low: .36 * k, yaw: .4 * (on(t, .3, 1.2, .5, .5) - on(t, 1.4, 2.3, .5, .4)), roll: .05 * k })],
+  bored: [3.2, (t, k) => ({ top: .56 * k, pitch: .1 * k, roll: .17 * on(t, .4, 2.3, .9, .5), yaw: .12 * k })],
+  sleepy: [4, (t, k) => { const o = 1 - .55 * k - .45 * on(t, 1, 1.7, .5, .2) - .45 * on(t, 2.3, 3.2, .5, .3); return { lidL: clamp(o), lidR: clamp(o), pitch: .3 * on(t, .9, 1.75, .8, .16) + .26 * on(t, 2.3, 3.2, .7, .3), roll: .07 * k }; }],
+  dizzy: [3, (t, k) => ({ yaw: .3 * Math.cos(t * TAU * 1.15) * k, pitch: .3 * Math.sin(t * TAU * 1.15) * k, roll: .16 * Math.sin(t * TAU * 1.15 - .8) * k, x: .05 * wave(t, 1.15, .2) * k, top: .2 * k })],
+  yuck: [2.4, (t, k) => ({ low: .4 * k, top: .34 * k, slant: .5 * k, yaw: -.42 * k, roll: -.12 * k, x: -.05 * k })],
+  hungry: [2.6, (t, k) => ({ size: 1 + .2 * k, pitch: .18 * k, low: .1 * k, x: .03 * wave(t, .8) * k, yaw: .16 * wave(t, .8) * k })]
+};
+for (const [n, [dur, f]] of Object.entries(MOODS)) ANIMS[n] = { dur, once: true, pose: t => ({ ...REST, ...f(t, up(t, dur)) }) };
 const sample = (name, t) => { const A = ANIMS[name]; return A.pose(A.once ? Math.min(t, A.dur) : A.dur < Infinity ? ((t % A.dur) + A.dur) % A.dur : t); };
 
 // The body: one ball that can melt into three, joined by liquid necks. Returns closed outlines plus the middle ball's size.
@@ -155,7 +197,7 @@ function outlines(p) {
 }
 
 // One eye as a thick line with round ends: a circle when open, a soft curve when shut or smiling.
-function eye(o, size, happy) {
+function eye(o, size, happy, { top = 0, low = 0, slant = 0, heart = 0, side = 1 } = {}) {
   const R = .235 * size, r = lerp(lerp(.058, R, o), .072, happy), W = Math.max(r, lerp(R * (1 + .1 * (1 - o)), R * 1.14, happy)), L = W - r;
   const bend = lerp(-.05 * (1 - o), .13, happy) * Math.min(1, (L / .175) ** 2), sag = Math.abs(bend) + 1e-5, rad = (L * L + sag * sag) / (2 * sag), open = Math.asin(Math.min(1, L / rad)), dir = Math.sign(bend) || 1, pts = [];
   const at = m => [rad * Math.sin(m * open), dir * (rad * (1 - Math.cos(m * open)) - sag / 2)], nor = m => dir * m * open;   // a true circular arc
@@ -164,7 +206,15 @@ function eye(o, size, happy) {
   for (let i = 1; i < M; i++) { const a = nor(1) - Math.PI / 2 + Math.PI * i / M, [x, y] = at(1); pts.push([x + r * Math.cos(a), y + r * Math.sin(a)]); }
   for (let i = M; i >= 0; i--) { const m = -1 + 2 * i / M, [x, y] = at(m), a = nor(m); pts.push([x - r * Math.sin(a), y + r * Math.cos(a)]); }
   for (let i = 1; i < M; i++) { const a = nor(-1) + Math.PI / 2 + Math.PI * i / M, [x, y] = at(-1); pts.push([x + r * Math.cos(a), y + r * Math.sin(a)]); }
-  return pts;
+  const out = pts;
+  if (heart > .01) { const S = R * 1.16; out.forEach((q, n) => { const a = Math.atan2(q[1], q[0]) + Math.PI / 2, u = Math.sin(a), hx = S * 1.02 * u * u * u, hy = -S * .92 * (.82 * Math.cos(a) - .36 * Math.cos(2 * a) - .13 * Math.cos(3 * a) - .04 * Math.cos(4 * a)) + S * .04; q[0] = lerp(q[0], hx, heart); q[1] = lerp(q[1], hy, heart); }); }
+  const lids = o * (1 - happy), soft = (a, b, w) => { const h = clamp(.5 + .5 * (a - b) / w); return b + (a - b) * h + w * h * (1 - h); };   // lids are soft cuts, never a corner
+  if (lids > .02 && (top > .004 || low > .004 || Math.abs(slant) > .004)) for (const q of out) { const w = R * .3 * lids, tilt = -side * slant * .62 * q[0]; const hi = -R * 1.3 + 2.1 * R * top * lids + tilt * lids, lo = R * 1.3 - 2 * R * low * lids; q[1] = soft(q[1], hi, w); q[1] = -soft(-q[1], -Math.max(lo, hi + .07), w); }
+  const cut = clamp(Math.max(heart, lids * Math.max(top, low, Math.abs(slant)) * 6)); if (cut < .01) return out;
+  // even steps round the outline, then a gentle average: every corner comes out round
+  const N = 120, far = [0]; for (let i = 1; i <= out.length; i++) { const a = out[i - 1], b = out[i % out.length]; far.push(far[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  const all = far[out.length], even = []; for (let i = 0, j = 0; i < N; i++) { const d = all * i / N; while (far[j + 1] < d) j++; const a = out[j], b = out[(j + 1) % out.length], u = (d - far[j]) / (far[j + 1] - far[j] || 1); even.push([lerp(a[0], b[0], u), lerp(a[1], b[1], u)]); }
+  const K = Math.max(1, Math.min(9, Math.round(N * .062 / all))); return even.map((_, i) => { let x = 0, y = 0, z = 0; for (let k = -K; k <= K; k++) { const g = 1 + Math.cos(Math.PI * k / (K + 1)), q = even[(i + k + N) % N]; x += q[0] * g; y += q[1] * g; z += g; } return [x / z, y / z]; });
 }
 
 const HALF = Math.PI / 2;
@@ -246,9 +296,13 @@ function draw(c, p, col, gear = {}, view) {
     c.rotate(p.roll); c.beginPath(); c.arc(0, 0, r0, 0, TAU); c.clip();
     for (const side of [-1, 1]) {
       const mid = wrap(p.yaw + side * .38); if (Math.abs(mid) > HALF + .3) continue;    // round the back
-      flat(c, eye(side < 0 ? p.lidL : p.lidR, p.size * show, p.happy).map(([x, y]) => {
+      flat(c, eye(side < 0 ? p.lidL : p.lidR, p.size * show, p.happy, { ...p, side }).map(([x, y]) => {
         const lon = clamp(mid + x, -HALF, HALF), lat = p.pitch - .06 + y; return [r0 * Math.sin(lon) * Math.cos(lat), r0 * Math.sin(lat)];
       }), col.eye);
+    }
+    if (p.tear > .001 && p.tear < 1) {                                                  // one tear, from the outer corner down the side
+      const q = p.tear, grow = mj(q / .22) * (1 - mj((q - .82) / .18)), lon = p.yaw + .38 + .13, lat = p.pitch + .14 + .62 * Math.pow(Math.max(0, q - .2) / .8, 1.6), x = r0 * Math.sin(lon) * Math.cos(lat), y = r0 * Math.sin(lat), R = .092 * grow;
+      c.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * TAU, z = 1 - .5 * Math.pow(Math.max(0, -Math.cos(a)), 2); const X = x + R * Math.sin(a) * z, Y = y + R * Math.cos(a) * (Math.cos(a) < 0 ? 1.65 : 1); i ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.fillStyle = light(col.body) < .5 || rgbOf(col.body)[2] > rgbOf(col.body)[0] + 40 ? '#cfeaff' : '#58b7ff'; c.fill();
     }
   }
   c.restore();
@@ -270,7 +324,7 @@ class Actor {
     const p = sample(this.name, this.t), d = Math.exp(-this.w * this.age);
     for (const k in this.off) p[k] += (this.off[k][0] + (this.off[k][1] + this.w * this.off[k][0]) * this.age) * d;
     if (dt > 0) for (const k in REST) this.vel[k] = (k === 'yaw' || k === 'orb' ? wrap(p[k] - this.cur[k]) : p[k] - this.cur[k]) / dt;
-    this.cur = { ...p }; for (const k of ['lidL', 'lidR', 'happy', 'split']) p[k] = clamp(p[k]);
+    this.cur = { ...p }; for (const k of ['lidL', 'lidR', 'happy', 'split', 'top', 'low', 'heart']) p[k] = clamp(p[k]);
     return p;
   }
 }
