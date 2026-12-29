@@ -22,18 +22,20 @@ fn never_mind(rocks: Rocks) { rocks.never_mind() }
 #[tauri::command]
 async fn sign_out(rocks: Rocks<'_>) -> Result<(), String> { rocks.sign_out().await; Ok(()) }
 
-/// Opens his line while you type, so he answers at once.
+/// Wakes the server while you type, so he answers at once.
 #[tauri::command]
-async fn warm(rocks: Rocks<'_>, id: String, wish: Value) -> Result<(), String> { rocks.warm(&id, &wish).await }
+async fn warm(rocks: Rocks<'_>) -> Result<(), String> { rocks.warm().await }
 #[tauri::command]
 async fn turn(rocks: Rocks<'_>, id: String, wish: Value, text: String, voice: Vec<String>, picture: String, tell: Channel<Value>) -> Result<(), String> {
-    rocks.turn(&id, &wish, Say { text, voice, picture, result: None }, |act| { let _ = tell.send(act); }).await
+    rocks.turn(&id, &wish, Say { text, voice, picture }, |act| { let _ = tell.send(act); }).await
 }
-/// Tells him how it went with the Rock he called.
+/// A job for the hands in Rocky Browser. The page does every move and answers with `did`.
 #[tauri::command]
-async fn called(rocks: Rocks<'_>, id: String, wish: Value, call: String, said: String) -> Result<(), String> {
-    rocks.turn(&id, &wish, Say { result: Some((call, said)), ..Default::default() }, |_| {}).await
+async fn hands(rocks: Rocks<'_>, id: String, wish: Value, job: String, page: String, tell: Channel<Value>) -> Result<(), String> {
+    rocks.hands(&id, &wish, &job, &page, |act| { let _ = tell.send(act); }).await
 }
+#[tauri::command]
+fn did(rocks: Rocks, id: String, call: String, how: String) { rocks.did(&id, call, how) }
 #[tauri::command]
 fn stop(rocks: Rocks, id: String) { rocks.stop(&id) }
 
@@ -44,7 +46,7 @@ pub fn run() {
         .setup(|app| { let folder = app.path().app_data_dir()?;
             // The tests build it against a pretend server. The app we ship only knows the real one.
             app.manage(Arc::new(match option_env!("ROCKS_TEST_SERVER") { Some(at) if cfg!(debug_assertions) => Engine::at(at, folder, 53682), _ => Engine::new(folder) })); Ok(()) })
-        .invoke_handler(tauri::generate_handler![start, save, sign_in, never_mind, sign_out, warm, turn, called, stop])
+        .invoke_handler(tauri::generate_handler![start, save, sign_in, never_mind, sign_out, warm, turn, hands, did, stop])
         .run(tauri::generate_context!())
         .expect("Rocks could not start");
 }

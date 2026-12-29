@@ -1,7 +1,8 @@
 //! The Rocks engine. The app draws, this does the rest: who you are, the line to the brain, voices, and saved chats.
+mod brain;
 mod door;
 mod line;
-pub use line::{Act, Say};
+pub use brain::{Act, Say};
 
 use serde_json::{json, Value};
 use std::{collections::HashMap, path::{Path, PathBuf}, sync::{Arc, Mutex as Quick}, time::{Duration, Instant}};
@@ -26,6 +27,8 @@ pub struct Engine {
     lines: Quick<HashMap<String, Arc<line::Slot>>>,
     /// Steps of the chain that failed, and when. They get a rest, so nobody waits for them twice.
     tired: Quick<HashMap<usize, Instant>>,
+    /// When the server was last awake.
+    woken: Quick<Option<Instant>>,
 }
 
 impl Engine {
@@ -34,7 +37,7 @@ impl Engine {
     pub fn at(server: &str, folder: impl AsRef<Path>, port: u16) -> Self {
         let _ = std::fs::create_dir_all(&folder);
         let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(8)).timeout(Duration::from_secs(20)).pool_idle_timeout(Duration::from_secs(90)).build().unwrap_or_default();
-        Self { http, server: server.into(), folder: folder.as_ref().into(), port, session: Default::default(), waiting: Default::default(), lines: Default::default(), tired: Default::default() }
+        Self { http, server: server.into(), folder: folder.as_ref().into(), port, session: Default::default(), waiting: Default::default(), lines: Default::default(), tired: Default::default(), woken: Default::default() }
     }
 
     // ---------- saved chats, only on this device ----------
