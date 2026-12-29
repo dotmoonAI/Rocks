@@ -14,6 +14,7 @@ import androidx.core.view.WindowInsetsCompat
 class MainActivity : TauriActivity() {
   private var page: WebView? = null
   private var vault: Vault? = null
+  private val place = Place(this)
   /** Back is ours. Android may drop what the page puts in its history, and then back would close the app. */
   override val handleBackNavigation = false
   private var edges = "window.EDGES=[0,0,false]"
@@ -49,6 +50,7 @@ class MainActivity : TauriActivity() {
     vault = Vault(this, webView).also { webView.addJavascriptInterface(it, "VaultDoor") }
     webView.addJavascriptInterface(Browser(this, webView), "WebDoor")
     webView.addJavascriptInterface(Share(), "ShareDoor")
+    webView.addJavascriptInterface(place.also { it.page = webView }, "PlaceDoor")
     knock(webView)
   }
 

@@ -29,7 +29,7 @@ export async function talk(w: Talk) {
     if (poor && !free) continue;
     const t = Date.now(), r = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(w.picture ? 25_000 : 18_000), headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', 'x-title': 'Rocks' }, body: JSON.stringify({ ...brain, messages, max_tokens: 2500, temperature: .9 }) }).catch(() => null);
     const said = await r?.json().catch(() => null), text = said?.choices?.[0]?.message?.content;
-    if (r?.ok && typeof text === 'string') { const did = acts(text, w); if (did.some(a => a.reply || a.react || a.choose || a.call || a.browse)) return { status: 200, acts: did, by: brain.model, ms: Date.now() - t }; }
+    if (r?.ok && typeof text === 'string') { const did = acts(text, w); if (did.some(a => a.reply || a.react || a.choose || a.call || a.browse || a.where)) return { status: 200, acts: did, by: brain.model, ms: Date.now() - t }; }
     console.error('brain', brain.model, r?.status ?? 'did not answer', String(said?.error?.message ?? '').replaceAll(key, '<key>').slice(0, 200));   // never what was said
   }
   return { status: 410 };

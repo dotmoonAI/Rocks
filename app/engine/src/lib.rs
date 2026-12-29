@@ -3,6 +3,7 @@ mod brain;
 mod door;
 mod line;
 mod own;
+mod sky;
 pub use brain::{Act, Say};
 
 use serde_json::{json, Value};
@@ -22,6 +23,7 @@ pub struct Engine {
     http: reqwest::Client,
     /// For your own keys: it never follows a redirect, so a key cannot end up somewhere else.
     plain: reqwest::Client,
+    weather: String,
     google: String,
     own: Quick<Option<Value>>,
     server: String,
@@ -44,7 +46,8 @@ impl Engine {
         let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(8)).timeout(Duration::from_secs(20)).pool_idle_timeout(Duration::from_secs(90)).build().unwrap_or_default();
         let plain = reqwest::Client::builder().connect_timeout(Duration::from_secs(4)).redirect(reqwest::redirect::Policy::none()).pool_idle_timeout(Duration::from_secs(90)).build().unwrap_or_default();
         let google = if server == SERVER { "https://generativelanguage.googleapis.com" } else { server }.into();      // the tests have a pretend Google too
-        Self { http, plain, google, own: Default::default(), server: server.into(), folder: folder.as_ref().into(), port, session: Default::default(), waiting: Default::default(), lines: Default::default(), tired: Default::default(), woken: Default::default() }
+        let weather = if server == SERVER { "https://api.open-meteo.com" } else { server }.into();
+        Self { http, plain, weather, google, own: Default::default(), server: server.into(), folder: folder.as_ref().into(), port, session: Default::default(), waiting: Default::default(), lines: Default::default(), tired: Default::default(), woken: Default::default() }
     }
 
     // ---------- saved chats, only on this device ----------

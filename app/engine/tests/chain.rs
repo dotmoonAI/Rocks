@@ -18,7 +18,7 @@ async fn world() -> (String, Arc<Mutex<Vec<Value>>>) {
             let body = loop { let n = s.read(&mut b).await.unwrap(); if n == 0 { return } got.extend(&b[..n]); let t = String::from_utf8_lossy(&got).into_owned();
                 if let Some((h, rest)) = t.split_once("\r\n\r\n") { let long = h.lines().find_map(|l| l.to_lowercase().strip_prefix("content-length: ").map(|n| n.trim().parse::<usize>().unwrap())).unwrap_or(0); if rest.len() >= long { break (h.to_string(), rest.to_string()) } } };
             let (status, out) = if body.0.contains("/auth/v1/otp") { (200, json!({})) } else if body.0.contains("/auth/v1/token") { (200, json!({ "access_token": "a", "refresh_token": "r", "expires_in": 3600, "user": { "email": "p@x.y", "user_metadata": { "full_name": "Pat Stone" } } })) } else {
-                let head = body.0.to_lowercase(); if head.starts_with("get /v1/models") { (if head.contains("bearer good") { 200 } else { 401 }, json!({ "data": [{ "id": "models/llama" }, { "id": "embed-x" }] })) } else {
+                let head = body.0.to_lowercase(); if head.starts_with("get /v1/forecast?latitude=-25.4&longitude=-49.3&") { (200, json!({ "current": { "temperature_2m": 21 } })) } else if head.starts_with("get /v1/models") { (if head.contains("bearer good") { 200 } else { 401 }, json!({ "data": [{ "id": "models/llama" }, { "id": "embed-x" }] })) } else {
                 let w: Value = serde_json::from_str(&body.1).unwrap(); log.lock().unwrap().push(w.clone());
                 if head.starts_with("post /v1/chat/completions") { assert!(head.contains("bearer good")); (200, json!({ "choices": [{ "message": { "content": format!("[[>>wink]] own {}", w["messages"][0]["content"].as_str().unwrap()) } }] })) }
                 else if head.starts_with("post /v1beta/auth_tokens") { if head.contains("x-goog-api-key: aq.good") { (200, json!({ "name": "auth_tokens/x" })) } else { (400, json!({ "error": { "details": [{ "reason": "API_KEY_INVALID" }] } })) } }
@@ -124,6 +124,7 @@ async fn your_own_brain() {
     std::fs::write(f.join("session"), json!({ "user": {}, "refresh": "r" }).to_string()).unwrap();
     assert_eq!(e.mine(), json!({ "on": "rocks", "url": "", "model": "", "key": false, "google": false }));
     assert_eq!(e.join("pt", "PAL").await.unwrap()["thanked"], true); assert_eq!(e.usage().await.unwrap()["used"], 3);
+    assert_eq!(e.sky(-25.43, -49.27).await.unwrap()["current"]["temperature_2m"], 21); assert!(e.sky(200.0, 0.0).await.is_err());
     assert_eq!(e.find(&server, "bad").await, Err("That key was not accepted.".into()));
     let there = e.find(&server, "good").await.unwrap(); assert_eq!(there, json!({ "url": format!("{server}/v1"), "models": ["llama"] }));
     assert!(e.choose(&json!({ "on": "key", "url": "http://example.com/v1", "model": "x", "key": "k" })).is_err(), "no key without https");
