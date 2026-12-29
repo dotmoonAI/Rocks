@@ -245,6 +245,7 @@ if (real) {
 
   // ---- the back button and the edges of the screen. The Android side calls these
   const back = () => { if (document.querySelector('.pop.on')) return shutPops(); if (screen === 'home') return $('#home').classList.contains('find') && seek(false); ({ make: () => $('#undo').click(), team: () => $('#alone').click(), chat: () => $('#leave').click(), page: () => $('#shut').click(), soul: () => $('#unsoul').click(), web: webBack, you: () => $('#home2').click(), set: () => $('#unset').click(), vault: () => $('#unvault').click(), off: () => $('#flee').click(), year: () => $('#cheers').click() })[screen]?.(); };
+  window.Back = () => { const can = !!document.querySelector('.pop.on') || $('#home').classList.contains('find') || !['home', 'in'].includes(screen); if (can) back(); return can; };      // the phone's back button. False: nowhere to go
   addEventListener('popstate', () => { back(); if (screen !== 'home' && screen !== 'in') history.pushState({ deep: 1 }, ''); });
   window.Edges = (t, b, keys) => { edge.top = t; edge.bot = keys ? 0 : b; document.documentElement.style.setProperty('--top', t + 'px'); document.documentElement.style.setProperty('--bot', edge.bot + 'px'); if (!keys && body.classList.contains('typing')) document.activeElement?.blur(); seat(); if (screen === 'chat') log.scrollTop = 1e6; };
   if (window.EDGES) Edges(...window.EDGES);

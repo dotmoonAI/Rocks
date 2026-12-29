@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.os.Bundle
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
@@ -13,12 +14,20 @@ import androidx.core.view.WindowInsetsCompat
 class MainActivity : TauriActivity() {
   private var page: WebView? = null
   private var vault: Vault? = null
+  /** Back is ours. Android may drop what the page puts in its history, and then back would close the app. */
+  override val handleBackNavigation = false
   private var edges = "window.EDGES=[0,0,false]"
 
   override fun onCreate(savedInstanceState: Bundle?) {
     val clear = SystemBarStyle.dark(Color.TRANSPARENT)
     enableEdgeToEdge(clear, clear)
     super.onCreate(savedInstanceState)
+    onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() {
+        val web = page ?: return leave()
+        web.evaluateJavascript("!!(window.Back&&Back())") { went -> if (went != "true") leave() }
+      }
+    })
     // The page draws behind the bars, so it has to know where they are. The keyboard pushes everything up.
     ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { view, insets ->
       val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -50,6 +59,9 @@ class MainActivity : TauriActivity() {
       startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
     }
   }
+
+  /** Nowhere to go back to: out of sight, but still awake. */
+  private fun leave() { moveTaskToBack(true) }
 
   /** Out of sight, locked. */
   override fun onStop() { vault?.lock(); super.onStop() }
