@@ -15,6 +15,8 @@ class MainActivity : TauriActivity() {
   private var page: WebView? = null
   private var vault: Vault? = null
   private val place = Place(this)
+  /** The Rock you tapped on the home screen. The page asks for him when it is ready. */
+  @Volatile var tapped = ""
   /** Back is ours. Android may drop what the page puts in its history, and then back would close the app. */
   override val handleBackNavigation = false
   private var edges = "window.EDGES=[0,0,false]"
@@ -23,6 +25,7 @@ class MainActivity : TauriActivity() {
     val clear = SystemBarStyle.dark(Color.TRANSPARENT)
     enableEdgeToEdge(clear, clear)
     super.onCreate(savedInstanceState)
+    if (savedInstanceState == null) knocked(intent)
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() {
         val web = page ?: return leave()
@@ -52,8 +55,15 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(Share(), "ShareDoor")
     webView.addJavascriptInterface(place.also { it.page = webView }, "PlaceDoor")
     webView.addJavascriptInterface(Update(this, webView), "UpdateDoor")
+    webView.addJavascriptInterface(WidgetDoor(this), "WidgetDoor")
     knock(webView)
   }
+
+  private fun knocked(i: Intent?) { if (i?.action == Wid.OPEN) tapped = i.data?.schemeSpecificPart ?: "" }
+  override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); knocked(intent); if (tapped.isNotEmpty()) page?.evaluateJavascript("window.Visit&&Visit()", null) }
+  /** Whoever is busy goes on without you. */
+  override fun onPause() { Awake.left(this, true); super.onPause() }
+  override fun onResume() { super.onResume(); Awake.left(this, false) }
 
   /** The phone's own share sheet, for inviting somebody. */
   inner class Share {

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/widgets.mjs -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_card" android:clipToOutline="true" >
+  <FrameLayout android:id="@+id/hoop" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/ring_track" android:importantForAccessibility="no"/>
+    <ProgressBar android:id="@+id/run" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/ring_run" android:visibility="gone" android:importantForAccessibility="no"/>
+  </FrameLayout>
+  <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:orientation="vertical" android:gravity="center_horizontal">
+    <TextView android:id="@+id/count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="40sp" android:textColor="#ffffff" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:fontFeatureSettings="tnum"/>
+    <TextView android:id="@+id/say" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#9b9ba6" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+  </LinearLayout>
+  <FrameLayout android:id="@+id/seats" android:layout_width="match_parent" android:layout_height="match_parent"/>
+</FrameLayout>

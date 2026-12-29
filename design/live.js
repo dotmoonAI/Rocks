@@ -247,12 +247,13 @@ if (real) {
     computer: () => [T('Your computer'), T('With Ollama or LM Studio, on the same wifi.'), T('Find it'), T('Your chats go there and nowhere else. It never counts.')],
     models: () => [T('Pick a model'), mine3 === 'computer' ? T('On your computer') : T('From {0}', whose2(found.url)), '', ''],
     lang: () => [T('Language'), '', '', ''],
+    widgets: () => [T('Widgets'), T('For your home screen. Awake means working.'), '', ''],
     voice: () => [T('Voice'), T("Google's Gemini talks, listens and drives Rocky Browser."), own.google ? T('Save the new key') : T('Save'), T('With your own Google key it never counts. Google may learn from what you say.')],
   };
   const turnTo = to => {
     at = to; $('#set').dataset.at = to; const [name, say, white, hint] = PAGE[to](); $('#setname').textContent = name; $('#setsay').textContent = say; $('#keepset').textContent = white; $('#keepset').hidden = !white; $('#where3').textContent = hint; $('#where3').hidden = !hint; all('#set [data-in]').forEach(d => d.hidden = d.dataset.in !== to); $('#ourvoice').hidden = to !== 'voice' || !own.google;
     all('#set input').forEach(i => i.blur()); $('#okey').placeholder = own.on === 'key' && own.key ? T('Your key is saved') : T('Paste it here'); $('#ogoogle').placeholder = own.google ? T('Your key is saved') : T('Your Google key'); $('#ourl').placeholder = to === 'key' ? T('Its address, https://') : T('Its address, like 192.168.1.20');
-    if (to === 'top') { $('#tothink em').textContent = own.on === 'rocks' ? 'Rocks' : own.model.split('/').pop(); $('#tovoice em').textContent = own.google ? T('My key') : 'Rocks'; $('#tolang em').textContent = TONGUE[LANG]; show2(); $('#tocity').hidden = !window.PlaceDoor; $('#tocity em').textContent = spot2.on && spot2.city ? (spot2.city.startsWith('around ') ? T('On') : spot2.city.split(',')[0]) : T('Off'); bar(); }
+    if (to === 'top') { $('#tothink em').textContent = own.on === 'rocks' ? 'Rocks' : own.model.split('/').pop(); $('#tovoice em').textContent = own.google ? T('My key') : 'Rocks'; $('#tolang em').textContent = TONGUE[LANG]; show2(); $('#tocity').hidden = !window.PlaceDoor; $('#towidgets').hidden = !Wd; $('#tocity em').textContent = spot2.on && spot2.city ? (spot2.city.startsWith('around ') ? T('On') : spot2.city.split(',')[0]) : T('Off'); bar(); }
     if (to === 'lang') ticks();
     if (to === 'think') all('#who2 button').forEach(b => { const k = b.dataset.on, on = own.on === k; b.setAttribute('aria-checked', on); b.querySelector('small').textContent = on && k !== 'rocks' ? own.model : { rocks: used ? T('Free, {0} messages a day', used.limit) : T('Free'), key: T('You pay, no limit'), computer: T('Free and private, no limit') }[k]; });
     if (to === 'models') { $('#omodel').value = ''; $('#seek2').hidden = found.models.length < 8; models(); }
@@ -261,8 +262,8 @@ if (real) {
   const clean3 = () => { all('#set input').forEach(i => i.value = ''); found = null; mine3 = null; };
   const keep2 = async what => { try { own = await ask('choose', { own: what }); clean3(); turnTo('top'); hero.r.feel('nod'); } catch (e) { say3(T(String(e)), 'confused'); } };
   $('#toset').onclick = async () => { try { own = await ask('mine') || own; } catch {} clean3(); go('set'); turnTo('top'); count2(); };
-  $('#unset').onclick = () => { if (at === 'top') { you(); return go('you'); } if (at === 'models') return turnTo(mine3); if (['think', 'voice', 'lang'].includes(at)) { clean3(); return turnTo('top'); } clean3(); turnTo('think'); };
-  $('#tothink').onclick = () => turnTo('think'); $('#tovoice').onclick = () => turnTo('voice'); $('#tocity').onclick = async () => { if (spot2.on) { Object.assign(spot2, { on: false, no: true, city: '', sky: null }); keepSpot(); return turnTo('top'); } const e = $('#tocity em'); e.textContent = T('Looking'); const ok = await locate(true); if (screen !== 'set' || at !== 'top') return; turnTo('top'); if (ok) hero.r.feel('nod'); else { $('#where3').textContent = spot2.why === 'no' ? T("Your phone keeps your city to itself. You can allow it in the phone's settings.") : T("I can't find where you are. Is location on?"); hero.r.feel('confused'); seat(); } }; $('#tolang').onclick = () => turnTo('lang'); $('#toinvite').onclick = () => { code ||= used?.code || ''; sent2 = false; hello('invite', true); }; $('#ourvoice').onclick = () => keep2({ google: '' });
+  $('#unset').onclick = () => { if (at === 'top') { you(); return go('you'); } if (at === 'models') return turnTo(mine3); if (['think', 'voice', 'lang', 'widgets'].includes(at)) { clean3(); return turnTo('top'); } clean3(); turnTo('think'); };
+  $('#tothink').onclick = () => turnTo('think'); $('#tovoice').onclick = () => turnTo('voice'); $('#tocity').onclick = async () => { if (spot2.on) { Object.assign(spot2, { on: false, no: true, city: '', sky: null }); keepSpot(); return turnTo('top'); } const e = $('#tocity em'); e.textContent = T('Looking'); const ok = await locate(true); if (screen !== 'set' || at !== 'top') return; turnTo('top'); if (ok) hero.r.feel('nod'); else { $('#where3').textContent = spot2.why === 'no' ? T("Your phone keeps your city to itself. You can allow it in the phone's settings.") : T("I can't find where you are. Is location on?"); hero.r.feel('confused'); seat(); } }; $('#tolang').onclick = () => turnTo('lang'); $('#towidgets').onclick = () => turnTo('widgets'); all('#set [data-widget]').forEach(b => { b.onclick = () => { widgets(); if (Wd.place(b.dataset.widget)) hero.r.feel('nod'); else say3(T('Hold your home screen, then tap Widgets.'), 'confused'); }; }); $('#toinvite').onclick = () => { code ||= used?.code || ''; sent2 = false; hello('invite', true); }; $('#ourvoice').onclick = () => keep2({ google: '' });
   all('#who2 button').forEach(b => { b.onclick = () => { const k = b.dataset.on; if (k === 'rocks') return own.on === 'rocks' ? turnTo('top') : keep2({ on: 'rocks' }); mine3 = k; $('#ourl').value = k === 'computer' && own.on === k ? own.url : ''; turnTo(k); }; });
   all('#okey,#ourl,#ogoogle').forEach(i => { i.oninput = () => { if (at === 'key') $('#keepset').textContent = PAGE.key()[2]; ready3(); }; i.onfocus = () => { type(true); hero.r.actor.play(i.type === 'password' ? 'away' : 'idle'); }; i.onblur = () => { type(false); if (hero.r.actor.name === 'away') hero.r.actor.play('idle'); }; });
   $('#omodel').oninput = models; $('#omodel').onfocus = () => type(true); $('#omodel').onblur = () => type(false);
@@ -311,6 +312,25 @@ if (real) {
   const newYear = () => { const d = new Date(), y = d.getFullYear(); if (screen !== 'home' || document.hidden || d.getMonth() || d.getDate() > 2 || !solo().length || localStorage.getItem('year') === String(y)) return; localStorage.setItem('year', y); hero.hide = true; year.open(solo(), y); go('year'); };
   { const wasWent = hooks.went; hooks.went = to => { wasWent?.(to); if (to === 'home') after(.6, newYear); }; document.addEventListener('visibilitychange', () => after(.3, newYear)); const d = new Date(), left = new Date(d.getFullYear() + 1, 0, 1) - d; if (left < 2e9) setTimeout(newYear, left + 200); }
 
+  // ---- the home screen widgets: who works, on what, and since when. Never what was said
+  const began = new Map(), dressed = new Map(), Wd = window.WidgetDoor; let told5 = '';
+  const coat = r => {   // what he wears, drawn once without him. The phone draws the rest of him itself
+    const on = Object.keys(GEAR).filter(k => r.gear[k]); if (!on.length) return ''; const look = JSON.stringify([on, r.gear.dye, r.gear.shape, r.body]), had = dressed.get(look); if (had) return had;
+    let h = 5381; for (const c of look) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; const key = 'w' + h.toString(36); if (!Wd.knows(key)) { const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; if (!Stage3D?.render(REST, { ...r.gear, time: 0, pop: {} }, S, S, S / 3.2, 0, 1, 1, { body: r.body, eye: eyeOn(r.body) })) return ''; cv.getContext('2d').drawImage(Stage3D.cv, 0, 0, S, S, 0, 0, S, S); Wd.wear(key, cv.toDataURL().split(',')[1]); }
+    dressed.set(look, key); return key;
+  };
+  const crew5 = () => {
+    const jobs = new Map(); for (const r of rocks) if (r.busy) { const q = r.now?.of || r.now || r, by = web.by?.r === r ? web.by.q : null; jobs.set(by || q, { chat: r.id, ...(by ? web.need || web.held ? { act: 'need', doing: T('Needs you') } : { act: 'look', doing: web.doing.replace(/\s*[“"«].*$/, '') } : { act: 'work', doing: T('Thinking') }) }); }
+    const argb = h => (0xff000000 | parseInt(h.slice(1), 16)) | 0, all = solo().map(r => { const j = jobs.get(r); if (!j) began.delete(r); else if (!began.has(r)) began.set(r, Date.now()); return { id: r.id, chat: r.id, name: r.name, body: argb(r.body), eyes: argb(eyeOn(r.body)), gear: coat(r), when: r.when, since: began.get(r) || 0, act: r.fresh ? 'new' : 'rest', doing: r.fresh ? T('New message') : T('Asleep'), ...j }; });
+    const rank = { need: 0, look: 1, work: 1, new: 2, rest: 3 }; const needs = all.filter(r => r.act === 'need').length; return { n: needs || jobs.size, word: all.some(r => r.act === 'need') ? T('needs you') : all.some(r => r.since) ? T('working') : T('All asleep'), all: all.sort((a, b) => rank[a.act] - rank[b.act] || a.since - b.since).slice(0, 40) };
+  };
+  const widgets = () => { if (!Wd || !me.user || !rocks[0]?.id) return; hooks.times && solo().some(r => !r.when) && hooks.times(); const now = JSON.stringify(crew5()); if (now !== told5) Wd.tell(told5 = now); };
+  if (Wd) setInterval(widgets, 600);
+  /** You tapped somebody on the home screen. */
+  window.Visit = () => { if (!me.user || ['in', 'hello'].includes(screen)) return; const id = Wd?.tapped(), r = id && rocks.find(q => q.id === id); if (!r || (screen === 'chat' && hero.r === r)) return; shutPops(); if (screen === 'web') return offWeb(r); if (screen !== 'home') home(); open(r); };
+  // out of sight the page is not drawn, but time still passes for whoever works
+  { let was = 0; setInterval(() => { const now = performance.now(); if (document.hidden && !App.manual && rocks.some(r => r.busy)) beat(Math.min(1.2, (now - was) / 1000)); was = now; }, 200); }
+
   // ---- the back button and the edges of the screen. The Android side calls these
   const back = () => { if (document.querySelector('.pop.on')) return shutPops(); if (screen === 'home') return $('#home').classList.contains('find') && seek(false); ({ make: () => $('#undo').click(), team: () => $('#alone').click(), chat: () => $('#leave').click(), page: () => $('#shut').click(), soul: () => $('#unsoul').click(), web: webBack, you: () => $('#home2').click(), set: () => $('#unset').click(), vault: () => $('#unvault').click(), off: () => $('#flee').click(), year: () => $('#cheers').click(), hello: () => $('#unhello').hidden || $('#unhello').click() })[screen]?.(); };
   window.Back = () => { const can = !!document.querySelector('.pop.on') || $('#home').classList.contains('find') || !['home', 'in'].includes(screen) && !(screen === 'hello' && $('#unhello').hidden); if (can) back(); return can; };      // the phone's back button. False: nowhere to go
@@ -322,7 +342,7 @@ if (real) {
   ask('mine').then(o => { if (o) own = o; }).catch(() => {});
   ask('start').then(({ me: user, all }) => {
     me.user = user; if (all?.rocks?.length) { know.notes = all.notes || []; web.lately = all.web || []; unpack(all); }
-    rocks.forEach(r => r.id ||= newId()); initial(); if (user && rocks[0]?.at) { $('#app').animate([{ opacity: 0 }, { opacity: 1 }], 200); return home(); } if (user) { pebble.at = 0; } go('in'); intro(); if (user) after(7.1, welcome);
+    rocks.forEach(r => r.id ||= newId()); initial(); if (user && rocks[0]?.at) { $('#app').animate([{ opacity: 0 }, { opacity: 1 }], 200); home(); return window.Visit(); } if (user) { pebble.at = 0; } go('in'); intro(); if (user) after(7.1, welcome);
   });
   App.live = { me, wish, pack, save: saveNow };
 }

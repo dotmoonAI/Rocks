@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/widgets.mjs -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+  <aapt:attr name="android:drawable">
+<vector  android:width="96dp" android:height="96dp" android:viewportWidth="200" android:viewportHeight="200">
+    <group android:name="turn" android:pivotX="100" android:pivotY="100">
+      <path android:name="light" android:strokeColor="#ffffff" android:strokeWidth="5" android:strokeLineCap="round" android:trimPathEnd="0.12" android:pathData="M100,3a97,97 0 1,1 0,194a97,97 0 1,1 0,-194"/>
+    </group>
+</vector>
+  </aapt:attr>
+  <target android:name="turn"><aapt:attr name="android:animation">
+    <objectAnimator android:propertyName="rotation" android:duration="5200" android:valueFrom="0" android:valueTo="360" android:repeatCount="infinite" android:interpolator="@android:anim/linear_interpolator"/>
+  </aapt:attr></target>
+  <target android:name="light"><aapt:attr name="android:animation">
+    <objectAnimator android:propertyName="trimPathEnd" android:duration="2600" android:valueFrom="0.06" android:valueTo="0.3" android:repeatCount="infinite" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+  </aapt:attr></target>
+</animated-vector>

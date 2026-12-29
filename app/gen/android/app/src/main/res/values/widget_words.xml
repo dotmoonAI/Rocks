@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/widgets.mjs -->
+<resources>
+  <string name="widget_ring">Ring</string>
+  <string name="widget_ring_say">Everyone on a ring. A light runs round while they work.</string>
+  <string name="widget_carousel">Carousel</string>
+  <string name="widget_carousel_say">One at a time, and what he is doing.</string>
+  <string name="widget_list">List</string>
+  <string name="widget_list_say">Everyone, busy ones first.</string>
+  <string name="widget_one">One Rock</string>
+  <string name="widget_one_say">Whoever is busy right now.</string>
+  <string name="widget_row">Row</string>
+  <string name="widget_row_say">Awake means working.</string>
+  <string name="widget_nobody">All asleep</string>
+  <string name="widget_at_work">%s is working</string>
+  <string name="widget_working">Rocks at work</string>
+</resources>

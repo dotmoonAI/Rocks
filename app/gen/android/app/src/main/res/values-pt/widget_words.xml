@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/widgets.mjs -->
+<resources>
+  <string name="widget_ring">Anel</string>
+  <string name="widget_ring_say">Todos num anel. Uma luz corre enquanto eles trabalham.</string>
+  <string name="widget_carousel">Carrossel</string>
+  <string name="widget_carousel_say">Um de cada vez, e o que ele está fazendo.</string>
+  <string name="widget_list">Lista</string>
+  <string name="widget_list_say">Todos, os ocupados primeiro.</string>
+  <string name="widget_one">Um Rock</string>
+  <string name="widget_one_say">Quem está ocupado agora.</string>
+  <string name="widget_row">Fila</string>
+  <string name="widget_row_say">Acordado quer dizer trabalhando.</string>
+  <string name="widget_nobody">Todos dormindo</string>
+  <string name="widget_at_work">%s está trabalhando</string>
+  <string name="widget_working">Rocks trabalhando</string>
+</resources>

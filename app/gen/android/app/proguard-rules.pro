@@ -26,3 +26,5 @@
 -keepclassmembers class com.dotmoon.rocks.Place { @android.webkit.JavascriptInterface <methods>; }
 -keepclassmembers class com.dotmoon.rocks.Update { @android.webkit.JavascriptInterface <methods>; }
 -keepclassmembers class com.dotmoon.rocks.MainActivity$Share { @android.webkit.JavascriptInterface <methods>; }
+-keepclassmembers class com.dotmoon.rocks.WidgetDoor { @android.webkit.JavascriptInterface <methods>; }
+-keep class * extends com.dotmoon.rocks.Wid { <init>(); }

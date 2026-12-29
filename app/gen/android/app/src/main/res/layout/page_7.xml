@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/widgets.mjs -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+  <FrameLayout android:id="@+id/before_7" android:layout_width="68dp" android:layout_height="68dp" android:layout_marginStart="6dp" android:layout_marginBottom="28dp"/>
+  <LinearLayout android:id="@+id/page_7" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_horizontal" android:paddingTop="6dp" android:paddingBottom="18dp">
+    <FrameLayout android:id="@+id/seat_7" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="2dp">
+      <TextView android:id="@+id/name_7" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="17sp" android:textColor="#ffffff" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_weight="1"/>
+      <Chronometer android:id="@+id/time_7" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="#d2d2d8" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" android:layout_marginStart="8dp"/>
+    </LinearLayout>
+    <TextView android:id="@+id/doing_7" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="#9b9ba6" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="5dp"/>
+  </LinearLayout>
+  <FrameLayout android:id="@+id/after_7" android:layout_width="68dp" android:layout_height="68dp" android:layout_marginEnd="6dp" android:layout_marginBottom="28dp"/>
+</LinearLayout>
