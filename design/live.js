@@ -12,7 +12,7 @@ if (real) {
     const made = (d.rocks || []).filter(q => !q.crew).map(q => { const r = new Rock(q.name, q.colour, { id: q.id, last: q.last, at: undefined, fresh: q.fresh, always: q.always, voice: q.voice, soul: q.soul || (q.aim ? [[q.aim, 'me', 0]] : []), chat: q.chat || [] }); r.at = q.at; Object.assign(r.gear, q.wear); return r; }), by = id => made.find(r => r.id === id);
     rocks.length = 0; for (const q of d.rocks || []) { if (!q.crew) { rocks.push(by(q.id)); continue; } const m = q.crew.map(by).filter(Boolean); if (m.length) rocks.push(new Team(q.name, m, { id: q.id, last: q.last, at: q.at, fresh: q.fresh, always: q.always, chat: q.chat || [] })); }
   };
-  hooks.times = () => { const now = Date.now(); rocks.forEach(r => { const a = r.at || now, s = (now - a) / 1000; r.when = s < 60 ? 'now' : new Date(a).toDateString() === new Date().toDateString() ? new Date(a).toLocaleTimeString(LOC(), { hour: 'numeric', minute: '2-digit' }) : s < 6 * 86400 ? new Date(a).toLocaleDateString(LOC(), { weekday: 'short' }) : new Date(a).toLocaleDateString(LOC(), { day: 'numeric', month: 'short' }); }); rocks.sort((a, b) => (b.at || 0) - (a.at || 0)); };
+  hooks.times = () => { const now = Date.now(); rocks.forEach(r => { const a = r.at || now, s = (now - a) / 1000; r.when = s < 60 ? T('now') : new Date(a).toDateString() === new Date().toDateString() ? new Date(a).toLocaleTimeString(LOC(), { hour: 'numeric', minute: '2-digit' }) : s < 6 * 86400 ? new Date(a).toLocaleDateString(LOC(), { weekday: 'short' }) : new Date(a).toLocaleDateString(LOC(), { day: 'numeric', month: 'short' }); }); rocks.sort((a, b) => (b.at || 0) - (a.at || 0)); };
   const touch = r => { r.at = Date.now(); save(); }; hooks.saved = save; hooks.changed = r => { rocks.filter(t => t.team).forEach(t => { const i = t.m.findIndex(q => q.of === r); if (i >= 0) { const m = t.m.map(q => q.of); t.m = []; m.forEach(q => t.add(q)); } }); save(); };
 
   // ---- signing in
@@ -26,7 +26,9 @@ if (real) {
   $('#mail').onsubmit = e => { e.preventDefault(); const v = $('#addr').value.trim(); if (!/^\S+@\S+\.\S+$/.test(v)) { pebble.feel('confused'); return $('#addr').focus(); } $('#addr').blur(); signIn('email', v); };
   $('#hold button').onclick = () => { trying++; ask('never_mind'); gate.remove('hold', 'mail'); pebble.look = null; };
   const initial = () => { $('#me').textContent = (me.user?.name || me.user?.email || 'R')[0].toUpperCase(); };
-  const welcome = () => { initial(); const first = rocks[0] === pebble && !pebble.chat.length; if (first) { pebble.id ||= newId(); pebble.at = Date.now(); pebble.last = T("Hey. I'm Pebble."); pebble.fresh = true; pebble.chat = [['day', Date.now()], ['his', T("Hey. I'm Pebble. What are we making?"), null, null, null, 0, null, 'happy']]; save(); } rocks[0] === pebble ? enter() : home(); };
+  /** The first time in, there are a few questions first. Somebody who answered them on another phone goes straight on. */
+  const welcome = async () => { initial(); if (rocks[0] === pebble && !pebble.chat.length) { const u = await ask('usage').catch(() => null); if (!u?.started) return hello(); } begin(); };
+  const begin = () => { const first = rocks[0] === pebble && !pebble.chat.length; if (first) { pebble.id ||= newId(); pebble.at = Date.now(); pebble.last = T("Hey. I'm Pebble."); pebble.fresh = true; pebble.chat = [['day', Date.now()], ['his', T("Hey. I'm Pebble. What are we making?"), null, null, null, 0, null, 'happy']]; save(); } rocks[0] === pebble ? enter() : home(); };
   const home = () => { gate.remove('on', 'up', 'ready'); list(true); go('home'); hero.hide = true; };
   const leaveAll = () => location.reload();
 
@@ -37,7 +39,7 @@ if (real) {
   const record = (r, own) => { const L = lines(r, own), all = L.reduce((n, m) => n + m.text.length, 0); let drop3 = all > 4e5 ? Math.ceil((all - 4e5) / 1e5) * 1e5 : 0, i = 0; while (drop3 > 0) drop3 -= L[i++].text.length; return L.slice(i); };
   const marked = (q, v) => rocks.flatMap(r => r.chat.filter(m => m[0] === 'his' && m[5] === v && (r === q || m[4] === q.name)).map(m => m[1].slice(0, 300))).slice(-8);
   const other = (r, q) => r.team ? null : q !== r ? r : here(r) && guest && !guest.off ? guest.r : null;      // who else is in this chat
-  const wish = (r, q, more) => ({ rock: q.name, with: other(r, q)?.name, visiting: !r.team && q !== r, soul: (q.soul || []).map(l => l[0]), team: (r.team ? r.m.map(m => m.of) : q !== r ? [r] : solo()).filter(m => m !== q).map(m => m.name).slice(0, 30), notes: know.notes, good: marked(q, 1), bad: marked(q, -1), chat: record(r, q.name), can: ['sounds', ...(window.WebDoor && (r.team || q === r) ? ['browse'] : []), ...(other(r, q) ? ['stay', 'pass'] : [])], now: new Date().toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }), place: r.team ? `This is the team chat "${r.name}" with ${r.m.map(m => m.name).join(', ')}. Say your part, and bring in the one who knows better.` : '', ...more });
+  const wish = (r, q, more) => ({ rock: q.name, with: other(r, q)?.name, visiting: !r.team && q !== r, soul: (q.soul || []).map(l => l[0]), team: (r.team ? r.m.map(m => m.of) : q !== r ? [r] : solo()).filter(m => m !== q).map(m => m.name).slice(0, 30), notes: know.notes, good: marked(q, 1), bad: marked(q, -1), chat: record(r, q.name), can: ['sounds', ...(window.WebDoor && (r.team || q === r) ? ['browse'] : []), ...(other(r, q) ? ['stay', 'pass'] : [])], lang: localStorage.getItem('lang') || undefined, now: new Date().toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }), place: r.team ? `This is the team chat "${r.name}" with ${r.m.map(m => m.name).join(', ')}. Say your part, and bring in the one who knows better.` : '', ...more });
   /** What goes to your own brain: everything he knows, written down right here. Nothing of it passes through our server. */
   let own = { on: 'rocks' }; const forMine = (w, what) => { if (own.on === 'rocks' || w.read) return w; if (own.on === 'computer') { let n = 0; w = { ...w, chat: w.chat.slice().reverse().filter(m => (n += m.text.length) < 24e3).reverse() }; } return { ...w, messages: MIND.chat({ ...w, text: what.voice?.length ? '{{heard}}' : what.text || '', picture: what.picture }) }; };
   const line = (r, q) => r.team ? r.id + '-' + q.id : q.id;
@@ -177,7 +179,7 @@ if (real) {
   // ---- the vault. The phone keeps it and opens it (Vault.kt). The page only gets what it shows
   let ticket = 0; const asked2 = new Map(); window.VaultSays = (id, ok, what) => { const f = asked2.get(id); asked2.delete(id); f?.[ok ? 0 : 1](what); };
   const vault = (what, data = {}) => new Promise((f, no) => { if (!window.VaultDoor) return no('no lock'); asked2.set(++ticket, [f, no]); VaultDoor.ask(ticket, what, JSON.stringify(data)); });
-  const WHY = { 'no lock': T('Set a screen lock on your phone first.'), broken: T("I can't open it on this phone."), locked: T('It locked itself. Open it again.') }, V = $('#vault small'), calmV = V.textContent, tell2 = (t, mood) => { V.textContent = t || calmV; if (mood) hero.r.feel(mood); };
+  const WHY = { get 'no lock'() { return T('Set a screen lock on your phone first.'); }, get broken() { return T("I can't open it on this phone."); }, get locked() { return T('It locked itself. Open it again.'); } }, V = $('#vault small'), tell2 = (t, mood) => { V.textContent = t || T("Locked on this phone. Rocks can't peek."); if (mood) hero.r.feel(mood); };
   const safe = L => { const box = $('#safe'); box.hidden = !L.length; box.replaceChildren(...L.map(x => {
     const p = document.createElement('p'), one = document.createElement('button'), b = document.createElement('b'), s = document.createElement('small'), i = document.createElement('span'), code = document.createElement('code'), copy = document.createElement('button'), drop2 = document.createElement('button');
     [one, copy, drop2].forEach(q => q.type = 'button'); one.className = 'one'; i.className = 'in'; b.textContent = x.site; s.textContent = x.user; copy.textContent = T('Copy'); drop2.textContent = T('Delete'); one.append(b, s); i.append(code, copy, drop2); p.append(one, i);
@@ -199,7 +201,7 @@ if (real) {
   // The bar. What your own key pays for never counts
   const bar = () => {
     const chat = own.on !== 'rocks', all2 = chat && own.google, n = used ? used.limit - used.used : null, b = $('#left'), t = $('#tube'); b.classList.toggle('words', all2); b.textContent = all2 ? T('No limit') : n ?? ''; t.left = all2 ? 1 : used ? clamp(n / used.limit) : t.left ?? 1; t.setAttribute('aria-valuemax', used?.limit || 1); t.setAttribute('aria-valuenow', all2 ? used?.limit || 1 : n ?? 0);
-    $('#lefts').textContent = all2 ? T('It all runs on your own.') : n === null ? T('Counting') : chat ? T('for voice and browser today') : n === 1 ? T('message left today') : T('messages left today'); $('#again').textContent = [!all2 && used && T('Full again at {0}.', hour(used.again)), !all2 && (chat ? T('Chatting has no limit.') : own.google ? T('Voice and browser have no limit.') : '')].filter(Boolean).join(' ');
+    $('#lefts').textContent = all2 ? T('It all runs on your own.') : n === null ? T('Counting') : chat ? T('for voice and browser today') : n === 1 ? T('message left today') : T('messages left today'); $('#again').textContent = [!all2 && used && T('Full again at {0}.', hour(used.again)), !all2 && used?.times > 1 && (used.party ? T('{0}x for New Year.', used.times) : used.double && T('{0}x until {1}.', used.times, short(used.double))), !all2 && (chat ? T('Chatting has no limit.') : own.google ? T('Voice and browser have no limit.') : '')].filter(Boolean).join(' ');
     if (screen === 'set' && at === 'top') { seat(); if (n === 0 && !all2) hero.r.feel('sleepy'); }
   };
   const count2 = () => ask('usage').then(u => { if (u?.limit) { used = u; bar(); } }).catch(() => { if (!used) { $('#lefts').textContent = T("No wifi, so I can't count."); } });
@@ -213,12 +215,14 @@ if (real) {
     key: () => [T('Your key'), T('From OpenRouter, OpenAI, Anthropic, Google and more.'), own.on === 'key' && own.key && !$('#okey').value ? T('Change the model') : T('Next'), T('Your key stays on this device. Chatting with it never counts.')],
     computer: () => [T('Your computer'), T('With Ollama or LM Studio, on the same wifi.'), T('Find it'), T('Your chats go there and nowhere else. It never counts.')],
     models: () => [T('Pick a model'), mine3 === 'computer' ? T('On your computer') : T('From {0}', whose2(found.url)), '', ''],
+    lang: () => [T('Language'), '', '', ''],
     voice: () => [T('Voice'), T("Google's Gemini talks, listens and drives Rocky Browser."), own.google ? T('Save the new key') : T('Save'), T('With your own Google key it never counts. Google may learn from what you say.')],
   };
   const turnTo = to => {
     at = to; $('#set').dataset.at = to; const [name, say, white, hint] = PAGE[to](); $('#setname').textContent = name; $('#setsay').textContent = say; $('#keepset').textContent = white; $('#keepset').hidden = !white; $('#where3').textContent = hint; $('#where3').hidden = !hint; all('#set [data-in]').forEach(d => d.hidden = d.dataset.in !== to); $('#ourvoice').hidden = to !== 'voice' || !own.google;
     all('#set input').forEach(i => i.blur()); $('#okey').placeholder = own.on === 'key' && own.key ? T('Your key is saved') : T('Paste it here'); $('#ogoogle').placeholder = own.google ? T('Your key is saved') : T('Your Google key'); $('#ourl').placeholder = to === 'key' ? T('Its address, https://') : T('Its address, like 192.168.1.20');
-    if (to === 'top') { $('#tothink em').textContent = own.on === 'rocks' ? 'Rocks' : own.model.split('/').pop(); $('#tovoice em').textContent = own.google ? T('My key') : 'Rocks'; bar(); }
+    if (to === 'top') { $('#tothink em').textContent = own.on === 'rocks' ? 'Rocks' : own.model.split('/').pop(); $('#tovoice em').textContent = own.google ? T('My key') : 'Rocks'; $('#tolang em').textContent = TONGUE[LANG]; bar(); }
+    if (to === 'lang') ticks();
     if (to === 'think') all('#who2 button').forEach(b => { const k = b.dataset.on, on = own.on === k; b.setAttribute('aria-checked', on); b.querySelector('small').textContent = on && k !== 'rocks' ? own.model : { rocks: used ? T('Free, {0} messages a day', used.limit) : T('Free'), key: T('You pay, no limit'), computer: T('Free and private, no limit') }[k]; });
     if (to === 'models') { $('#omodel').value = ''; $('#seek2').hidden = found.models.length < 8; models(); }
     const f = $('#set form'); f.classList.remove('new'); void f.offsetWidth; f.classList.add('new'); if (['search', 'away'].includes(hero.r.actor.name)) hero.r.actor.play('idle'); ready3(); seat();
@@ -226,8 +230,8 @@ if (real) {
   const clean3 = () => { all('#set input').forEach(i => i.value = ''); found = null; mine3 = null; };
   const keep2 = async what => { try { own = await ask('choose', { own: what }); clean3(); turnTo('top'); hero.r.feel('nod'); } catch (e) { say3(T(String(e)), 'confused'); } };
   $('#toset').onclick = async () => { try { own = await ask('mine') || own; } catch {} clean3(); go('set'); turnTo('top'); count2(); };
-  $('#unset').onclick = () => { if (at === 'top') { you(); return go('you'); } if (at === 'models') return turnTo(mine3); if (at === 'think' || at === 'voice') { clean3(); return turnTo('top'); } clean3(); turnTo('think'); };
-  $('#tothink').onclick = () => turnTo('think'); $('#tovoice').onclick = () => turnTo('voice'); $('#ourvoice').onclick = () => keep2({ google: '' });
+  $('#unset').onclick = () => { if (at === 'top') { you(); return go('you'); } if (at === 'models') return turnTo(mine3); if (['think', 'voice', 'lang'].includes(at)) { clean3(); return turnTo('top'); } clean3(); turnTo('think'); };
+  $('#tothink').onclick = () => turnTo('think'); $('#tovoice').onclick = () => turnTo('voice'); $('#tolang').onclick = () => turnTo('lang'); $('#toinvite').onclick = () => { code ||= used?.code || ''; sent2 = false; hello('invite', true); }; $('#ourvoice').onclick = () => keep2({ google: '' });
   all('#who2 button').forEach(b => { b.onclick = () => { const k = b.dataset.on; if (k === 'rocks') return own.on === 'rocks' ? turnTo('top') : keep2({ on: 'rocks' }); mine3 = k; $('#ourl').value = k === 'computer' && own.on === k ? own.url : ''; turnTo(k); }; });
   all('#okey,#ourl,#ogoogle').forEach(i => { i.oninput = () => { if (at === 'key') $('#keepset').textContent = PAGE.key()[2]; ready3(); }; i.onfocus = () => { type(true); hero.r.actor.play(i.type === 'password' ? 'away' : 'idle'); }; i.onblur = () => { type(false); if (hero.r.actor.name === 'away') hero.r.actor.play('idle'); }; });
   $('#omodel').oninput = models; $('#omodel').onfocus = () => type(true); $('#omodel').onblur = () => type(false);
@@ -239,13 +243,46 @@ if (real) {
     } catch (e) { if (at !== page || screen !== 'set') return; hero.r.actor.play('idle'); if (page === 'key' && /address/.test(String(e))) $('#where4').hidden = false; b.textContent = was; ready3(); say3(e === 'offline' ? T('No wifi, or nobody at that address.') : T(String(e)), 'confused'); }
   };
 
+  // ---- the first time in: your language, your birthday, and a friend. Settings opens the last one too
+  const TONGUE = { en: 'English', pt: 'Português', fr: 'Français' }, short = t => new Date(t).toLocaleDateString(LOC(), { day: 'numeric', month: 'short' }).replace(/\.$/, ''), ticks = () => all('[data-lang]').forEach(b => b.setAttribute('aria-checked', b.dataset.lang === LANG));
+  let step = '', later2 = false, code = '', sent2 = false; const born = all('#born input'), HE = $('#hello');
+  const HELLO = {
+    lang: () => [T('Which language?'), '', ''], born: () => [T("When's your birthday?"), T('It stays on this phone.'), T('Next')],
+    young: () => [T('Not yet.'), T('Rocks is for people of 18 and older. See you on {0}.', new Date(+localStorage.getItem('adult')).toLocaleDateString(LOC(), { day: 'numeric', month: 'long', year: 'numeric' })), ''],
+    invite: () => [T('Invite someone to Rocks and get 2x usage!'), T('For 5 weeks, when they join with your code.') + (code ? '\n' + T('Your code is {0}.', code) : ''), T('Invite someone')], code: () => [T("Your friend's code"), '', T('Use it')],
+  };
+  /** One question. fromSet: only the invite, opened from settings. */
+  const hello = (to = 'lang', fromSet = false) => {
+    if (to === 'born' && +localStorage.getItem('adult') > Date.now()) to = 'young'; step = to; later2 = fromSet; const [name, say, white] = HELLO[to](), lit = to === 'invite' || to === 'code', f = $('#hello .form');
+    $('#hname').textContent = name; $('#hsay').textContent = say; $('#onward').textContent = white; $('#onward').hidden = !white; all('#hello [data-in]').forEach(d => d.hidden = d.dataset.in !== to); $('#aside').hidden = !['invite', 'young'].includes(to); $('#havecode').hidden = to !== 'invite'; $('#later').textContent = to === 'young' ? T('Sign out') : fromSet || sent2 ? T('Done') : T('Later'); $('#unhello').hidden = !(to === 'born' || to === 'code' || fromSet);
+    if (lit && !HE.classList.contains('lit')) camp.reset(); HE.classList.toggle('lit', lit); hero.hide = lit; if (!fromSet) { hero.r = pebble; pebble.look = null; } if (to === 'lang') ticks(); if (screen !== 'hello') { if (!lit) Object.assign(hero, { x: W() / 2, y: H() * .3, R: 0, vx: 0, vy: 0, vR: 0 }); go('hello'); } f.classList.remove('new'); void f.offsetWidth; f.classList.add('new'); ready4(); seat(); if (to === 'young') pebble.feel('sorry');
+  };
+  const birth = () => { const [d, m, y] = born.map(i => +i.value), t = new Date(y, m - 1, d); return y > 1900 && t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d && t < Date.now() ? t : null; }, full2 = () => born.every((i, n) => i.value.length >= (n < 2 ? 1 : 4));
+  const ready4 = () => { $('#onward').disabled = step === 'born' ? !birth() : step === 'code' ? $('#friend').value.trim().length < 6 : false; };
+  born.forEach((i, n) => {
+    i.oninput = () => { i.value = i.value.replace(/\D/g, ''); if (n < 2 && (i.value.length === 2 || +i.value > (n ? 1 : 3))) born[n + 1].focus(); const t = birth(); if (t) { const now2 = new Date(), age = now2.getFullYear() - t.getFullYear() - (now2 < new Date(now2.getFullYear(), t.getMonth(), t.getDate())); $('#hsay').textContent = T("So you're {0}.", age); } else $('#hsay').textContent = full2() ? T("That day doesn't exist.") : T('It stays on this phone.'); ready4(); };
+    i.onfocus = () => { type(true); pebble.look = [(n - 1) * .4, .4]; seat(); }; i.onblur = () => { type(false); pebble.look = null; }; i.onkeydown = e => { if (e.key === 'Backspace' && !i.value && n) born[n - 1].focus(); if (e.key === 'Enter' && n < 2) { e.preventDefault(); born[n + 1].focus(); } };
+  });
+  $('#friend').oninput = () => { $('#hsay').textContent = ''; ready4(); }; $('#friend').onfocus = () => type(true); $('#friend').onblur = () => type(false);
+  const speak2 = k => { localStorage.setItem('lang', k); speakIn(k); ticks(); $('#wear').replaceChildren(); all('.hues button').forEach(b => b.setAttribute('aria-label', T(Object.keys(DYES).find(n => DYES[n] === b.dataset.h) || 'Pick for me'))); };
+  all('#hello [data-lang]').forEach(b => b.onclick = () => { speak2(b.dataset.lang); pebble.feel('happy'); after(.35, () => step === 'lang' && hello('born')); }); all('#set [data-lang]').forEach(b => b.onclick = () => { speak2(b.dataset.lang); ask('join', { lang: LANG, friend: '' }).catch(() => {}); hero.r.feel('nod'); after(.3, () => turnTo('top')); });
+  const done2 = () => { if (later2) { hero.hide = false; go('set'); turnTo('top'); return count2(); } begin(); };
+  const send3 = async () => { const t = T('Come meet my Rock: {0}\nMy code is {1}, put it in when you start.', 'https://dotmoon.vercel.app/rocks', code); if (window.ShareDoor) ShareDoor.send(t); else { await navigator.clipboard.writeText(t); $('#hsay').textContent = T('Copied. Now send it.'); } sent2 = true; $('#later').textContent = T('Done'); };
+  $('#hello form').onsubmit = async e => {
+    e.preventDefault(); const b = $('#onward'); if (b.hidden || b.disabled) return; all('#hello input').forEach(i => i.blur());
+    if (step === 'born') { const t = birth(), at18 = new Date(t.getFullYear() + 18, t.getMonth(), t.getDate()); localStorage.setItem('adult', +at18); if (at18 > Date.now()) return hello('young'); b.disabled = true; try { code = (await ask('join', { lang: LANG, friend: '' })).code || ''; } catch {} return code ? hello('invite') : begin(); }      // no wifi: the invite waits in settings
+    if (step === 'invite') { if (!code) try { code = (await ask('join', { lang: LANG, friend: '' })).code || ''; hello('invite', later2); } catch { return $('#hsay').textContent = T("No wifi. Try again when it's back."); } return send3(); }
+    b.disabled = true; try { const { thanked } = await ask('join', { lang: LANG, friend: $('#friend').value.trim() }); if (!thanked) throw T("That code doesn't work."); $('#friend').value = ''; const own2 = later2; hello('invite', own2); $('#hsay').textContent = T('Your friend has 2x now.'); $('#havecode').hidden = true; } catch (e) { $('#hsay').textContent = e === 'offline' ? T("No wifi. Try again when it's back.") : T(String(e)); ready4(); }
+  };
+  $('#havecode').onclick = () => { hello('code', later2); after(.4, () => $('#friend').focus()); }; $('#later').onclick = () => step === 'young' ? ask('sign_out').finally(leaveAll) : done2(); $('#unhello').onclick = () => step === 'code' ? hello('invite', later2) : step === 'born' ? hello('lang') : done2();
+
   // ---- New Year's screen: once, the first time home is open on January 1 or 2. Whoever is here at midnight sees it right then
   const newYear = () => { const d = new Date(), y = d.getFullYear(); if (screen !== 'home' || document.hidden || d.getMonth() || d.getDate() > 2 || !solo().length || localStorage.getItem('year') === String(y)) return; localStorage.setItem('year', y); hero.hide = true; year.open(solo(), y); go('year'); };
   { const wasWent = hooks.went; hooks.went = to => { wasWent?.(to); if (to === 'home') after(.6, newYear); }; document.addEventListener('visibilitychange', () => after(.3, newYear)); const d = new Date(), left = new Date(d.getFullYear() + 1, 0, 1) - d; if (left < 2e9) setTimeout(newYear, left + 200); }
 
   // ---- the back button and the edges of the screen. The Android side calls these
-  const back = () => { if (document.querySelector('.pop.on')) return shutPops(); if (screen === 'home') return $('#home').classList.contains('find') && seek(false); ({ make: () => $('#undo').click(), team: () => $('#alone').click(), chat: () => $('#leave').click(), page: () => $('#shut').click(), soul: () => $('#unsoul').click(), web: webBack, you: () => $('#home2').click(), set: () => $('#unset').click(), vault: () => $('#unvault').click(), off: () => $('#flee').click(), year: () => $('#cheers').click() })[screen]?.(); };
-  window.Back = () => { const can = !!document.querySelector('.pop.on') || $('#home').classList.contains('find') || !['home', 'in'].includes(screen); if (can) back(); return can; };      // the phone's back button. False: nowhere to go
+  const back = () => { if (document.querySelector('.pop.on')) return shutPops(); if (screen === 'home') return $('#home').classList.contains('find') && seek(false); ({ make: () => $('#undo').click(), team: () => $('#alone').click(), chat: () => $('#leave').click(), page: () => $('#shut').click(), soul: () => $('#unsoul').click(), web: webBack, you: () => $('#home2').click(), set: () => $('#unset').click(), vault: () => $('#unvault').click(), off: () => $('#flee').click(), year: () => $('#cheers').click(), hello: () => $('#unhello').hidden || $('#unhello').click() })[screen]?.(); };
+  window.Back = () => { const can = !!document.querySelector('.pop.on') || $('#home').classList.contains('find') || !['home', 'in'].includes(screen) && !(screen === 'hello' && $('#unhello').hidden); if (can) back(); return can; };      // the phone's back button. False: nowhere to go
   addEventListener('popstate', () => { back(); if (screen !== 'home' && screen !== 'in') history.pushState({ deep: 1 }, ''); });
   window.Edges = (t, b, keys) => { edge.top = t; edge.bot = keys ? 0 : b; document.documentElement.style.setProperty('--top', t + 'px'); document.documentElement.style.setProperty('--bot', edge.bot + 'px'); if (!keys && body.classList.contains('typing')) document.activeElement?.blur(); seat(); if (screen === 'chat') log.scrollTop = 1e6; };
   if (window.EDGES) Edges(...window.EDGES);

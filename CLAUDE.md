@@ -40,6 +40,7 @@ Agent platform prototype: a flat round character and the "Make a Rock" flow. Ful
 - App: `app/` (Tauri 2, Rust engine), screens in `design/app.html` (mock) and `design/live.js` (real), built by `design/build.py`. Server: the `rocks` Supabase function. Chats stay on the phone.
 - Checks: `node tools/app.mjs new|web|old` (run all three), `python design/shots.py --quick` (every screen), `cargo test` in `app/`, and GitHub's emulators (`.github/workflows/android.yml`, driven by `app/test/drive.mjs`). Python checks need `CHROMIUM=/opt/pw-browsers/chromium` in the cloud.
 - The Android signing key is never in a repo. DotMoon keeps it. Without it nobody can update the app.
+- First time in (`hello` in `live.js`): language, birthday (18 and up, stays on the phone), invite (2x for 5 weeks when a friend joins with your code, campfire in `design/camp.js`). Invite and Language are also in Settings. People and codes: `rocks_people` in the database. 600 messages a day (`ROCKS_DAILY_LIMIT`), your own key never counts.
 - New Year: `design/year.js`, a screen shown once on January 1 or 2 (at midnight if home is open), all flat colour. Messages count double from December 31 to January 2 in UTC (`rocks_times` in the database). No costume.
 - Words: `design/words.js` has every line of the app in English, Portuguese and French. New text on a screen goes through `T('…')` and gets a line there.
 - Film: `video/film.js`, rendered by `video/film.py`, sound by `video/mix.py` (all ElevenLabs), page versions by `video/web.sh`.
