@@ -45,4 +45,4 @@ Agent platform prototype: a flat round character and the "Make a Rock" flow. Ful
 - New Year: `design/year.js`, a screen shown once on January 1 or 2 (at midnight if home is open), all flat colour. Messages count double from December 31 to January 2 in UTC (`rocks_times` in the database). No costume.
 - Words: `design/words.js` has every line of the app in English, Portuguese and French. New text on a screen goes through `T('…')` and gets a line there.
 - Film: `video/film.js`, rendered by `video/film.py`, sound by `video/mix.py` (all ElevenLabs), page versions by `video/web.sh`.
-- Site: `site/`, built with `python3 site/build.py <moonwalk>/docs`. It lives in the Moonwalk repo at `/rocks`; Discover is `docs/discover.js` there.
+- Site: `site/`, built with `python3 site/build.py <moonwalk>/docs`. No playable demo: a clip of the app (`design/shots.py site-en site-pt`, then `site/clip.sh`). Many Rocks there go through `stamp`, which draws fewer again per frame when a phone is slow (`EASY`). Releases are made by DotMoon by hand, and the button always gives the newest one. It lives in the Moonwalk repo at `/rocks`; Discover is `docs/discover.js` there.
