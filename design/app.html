@@ -389,7 +389,7 @@ const slideUp = h => log.childNodes.forEach(n => n.animate([{ transform: `transl
 const tick = '<svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>';
 const plain = (el, text) => { const at = rocks.filter(r => !r.team && text.includes('@' + r.name))[0]; if (!at) return el.append(text); const k = text.indexOf('@' + at.name), u = document.createElement('u'); u.textContent = '@' + at.name; u.style.setProperty('--c', clear(at.body, '#26262b')); el.append(text.slice(0, k), u, text.slice(k + at.name.length + 1)); };
 const words = (el, text) => text.split(/```(?:[\w+#-]*\n)?/).forEach((t, i) => { if (i % 2) { const p = document.createElement('pre'); p.textContent = t.replace(/\n$/, ''); el.append(p); } else if (t.trim()) plain(el, i ? t.trim() : t.trimEnd()); });
-const TAG = /\[\[>{0,2}\s*(\w+)\s*\]\]/g, moods = t => [...t.matchAll(TAG)].map(m => m[1].toLowerCase()).filter(m => ANIMS[m]?.once), bareText = t => t.replace(TAG, '').replace(/ {2,}/g, ' ').trim();
+const TAG = /\[\[>{0,2}\s*(\w+)\s*\]\]/g, moods = t => [...t.matchAll(TAG)].map(m => m[1].toLowerCase()).filter(m => ANIMS[m]?.once), SOUNDS = 'sigh chuckle giggle gasp groan yawn gulp hum whisper pause'.split(' '), aloud = t => { const s = t.replace(TAG, (_, k) => SOUNDS.includes(k.toLowerCase()) ? `[${k.toLowerCase()}]` : '').replace(/ {2,}/g, ' ').trim(); return s === bareText(t) ? undefined : s; }, bareText = t => t.replace(TAG, '').replace(/ {2,}/g, ' ').trim();
 const spot = el => el.offsetTop - log.scrollTop, dayOf = t => { const d = new Date(t), n = new Date(), days = Math.round((new Date(n).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return (days < 1 ? 'Today' : days < 2 ? 'Yesterday' : days < 7 ? d.toLocaleDateString([], { weekday: 'long' }) : d.toLocaleDateString([], { day: 'numeric', month: 'long' })) + ' ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
 const bubble = (m, quiet) => {
   const [who, text, opts, chosen, by, , pic] = m, old = [...log.children].filter(n => n !== crew).at(-1), was = old && spot(old);
@@ -438,7 +438,7 @@ const choose = (b, o) => {
   if (o.startsWith('Buy')) after(1.0, () => work(r, 3.7, () => { const n = ['did', 'Bought rocks.bot']; r.chat.push(n); bubble(n); after(.45, () => reply(r, "Done. It's yours.", 'done')); })); else after(1.0, () => work(r, 3, () => reply(r, o === 'Not now' ? 'Cool. I saved it for later.' : 'getrocks.bot is $12. Kinda cute.')));
 };
 const reply = (r, text, act, by) => {
-  const f = moods(text), t = bareText(text), m = ['his', t, null, null, by || null, 0, null, f[0] || null], who = by ? r.m?.find(q => q.name === by) || (guest?.r.name === by ? guest.r : r) : r; r.chat.push(m); r.last = t; r.when = 'now';
+  const f = moods(text), t = bareText(text), m = ['his', t, null, null, by || null, 0, null, f[0] || null, aloud(text)], who = by ? r.m?.find(q => q.name === by) || (guest?.r.name === by ? guest.r : r) : r; r.chat.push(m); r.last = t; r.when = 'now';
   if (hero.r === r && screen === 'chat') { bubble(m); if (r.always || who.of?.always) after(.1, () => speakUp(m, who)); } else r.fresh = true; if (f.length) f.slice(0, 3).forEach((k, i) => i ? after(i * 2.4, () => who.feel(k)) : who.feel(k)); else if (act) who.actor.play(act); hooks.said?.(r, m); return m;
 };
 const busy = (r, on) => { r.busy = on; if (!on) seeking(r); if (hero.r !== r) return; $('#say').classList.toggle('busy', on); $('#send').setAttribute('aria-label', on ? 'Stop' : 'Send'); };

@@ -5,7 +5,7 @@ if (real) {
 
   // ---- saving: a moment after anything changes, and right away when the app goes to the back
   let due = null; const KEEP = 4000, trim = r => { if (r.chat.length > KEEP + 500) { r.chat = r.chat.slice(-KEEP); r.skip = Math.max(0, (r.skip || 0) - 500); } return r.chat; };   // cut in big steps: the brain reads what stayed the same almost for free
-  const pack = r => ({ id: r.id, name: r.name, last: r.last, at: r.at, fresh: !!r.fresh, always: !!r.always, chat: trim(r).map((m, i, L) => { m = m.slice(0, 8); if (m[6]?.length > 9 && i < L.length - 300) m[6] = 'was'; return m; }), ...(r.team ? { crew: r.m.map(q => q.of.id) } : { colour: r.body, wear: wear(r), voice: voiceOf(r), soul: r.soul || [] }) });
+  const pack = r => ({ id: r.id, name: r.name, last: r.last, at: r.at, fresh: !!r.fresh, always: !!r.always, chat: trim(r).map((m, i, L) => { m = m.slice(0, 9); if (m[6]?.length > 9 && i < L.length - 300) m[6] = 'was'; return m; }), ...(r.team ? { crew: r.m.map(q => q.of.id) } : { colour: r.body, wear: wear(r), voice: voiceOf(r), soul: r.soul || [] }) });
   const saveNow = () => { if (!due) return; clearTimeout(due); due = null; ask('save', { all: { v: 1, notes: know.notes, web: web.lately, rocks: rocks.map(pack) } }).catch(() => {}); }, save = () => { clearTimeout(due); due = setTimeout(saveNow, 300); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { saveNow(); hush2(); } });
   const unpack = d => {
@@ -31,12 +31,12 @@ if (real) {
   const leaveAll = () => location.reload();
 
   // ---- talking
-  const said2 = m => m[0] === 'ask' ? m[1] + ' (' + m[2].join(' / ') + ')' : (m[6] ? '[a picture] ' : '') + (m[7] && m[0] === 'his' ? `[[>>${m[7]}]] ` : '') + m[1];
+  const said2 = m => m[0] === 'ask' ? m[1] + ' (' + m[2].join(' / ') + ')' : (m[6] ? '[a picture] ' : '') + (m[7] && m[0] === 'his' ? `[[>>${m[7]}]] ` : '') + (m[8]?.replace(/\[(\w+)\]/g, (a, k) => SOUNDS.includes(k) ? `[${a}]` : a) || m[1]);
   const lines = (r, own) => r.chat.flatMap(m => m[0] === 'mine' && (m[1] || m[6]) ? [{ who: 'Them', text: said2(m) + (m[7] ? ` (you reacted: ${m[7]})` : '') }] : m[0] === 'did' && m[2] ? [{ who: 'Rocky Browser', text: m[2] }] : m[1] && ['his', 'ask'].includes(m[0]) ? [{ who: m[4] || own, text: said2(m) }, ...(m[3] ? [{ who: 'Them', text: m[3] }] : [])] : []);
   /** The whole chat. When it gets huge the oldest part goes, in big steps, so most of it stays the same and costs almost nothing to read again. */
   const record = (r, own) => { const L = lines(r, own), all = L.reduce((n, m) => n + m.text.length, 0); let drop3 = all > 4e5 ? Math.ceil((all - 4e5) / 1e5) * 1e5 : 0, i = 0; while (drop3 > 0) drop3 -= L[i++].text.length; return L.slice(i); };
   const marked = (q, v) => rocks.flatMap(r => r.chat.filter(m => m[0] === 'his' && m[5] === v && (r === q || m[4] === q.name)).map(m => m[1].slice(0, 300))).slice(-8);
-  const wish = (r, q, more) => ({ rock: q.name, soul: (q.soul || []).map(l => l[0]), team: (r.team ? r.m.map(m => m.of) : solo()).filter(m => m !== q).map(m => m.name).slice(0, 30), notes: know.notes, good: marked(q, 1), bad: marked(q, -1), chat: record(r, q.name), can: window.WebDoor ? ['browse'] : [], now: new Date().toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }), place: r.team ? `This is the team chat "${r.name}" with ${r.m.map(m => m.name).join(', ')}. Say your part, and bring in the one who knows better.` : '', ...more });
+  const wish = (r, q, more) => ({ rock: q.name, soul: (q.soul || []).map(l => l[0]), team: (r.team ? r.m.map(m => m.of) : solo()).filter(m => m !== q).map(m => m.name).slice(0, 30), notes: know.notes, good: marked(q, 1), bad: marked(q, -1), chat: record(r, q.name), can: ['sounds', ...(window.WebDoor ? ['browse'] : [])], now: new Date().toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }), place: r.team ? `This is the team chat "${r.name}" with ${r.m.map(m => m.name).join(', ')}. Say your part, and bring in the one who knows better.` : '', ...more });
   const line = (r, q) => r.team ? r.id + '-' + q.id : q.id;
   const put = (r, m) => { r.chat.push(m); if (here(r)) bubble(m); touch(r); return m; }; hooks.put = put; hooks.seek = seeking;
   /** One go at the brain: q answers in r's chat. Gives back what he said. */
@@ -60,21 +60,21 @@ if (real) {
     if (trips[0] && window.WebDoor && r.token === token) {
       busy(r, true); let how = ''; try { const b = await browse(r, q, face, trips[0], ask); how = b.end; put(r, ['did', b.seen.length ? 'Looked at ' + b.seen.slice(0, 2).join(' and ') : 'Back from Rocky Browser', `The job was: ${trips[0]}\nWhat it says: ${b.end || 'nothing'}`]); }
       catch (e) { if (e === 'stopped' || e === 'signed out' || r.token !== token) { if (r.token === token) busy(r, false); throw e; } put(r, ['did', 'Rocky Browser got stuck', `The job was: ${trips[0]}\nIt did not work: ${e}`]); }
-      if (r.token === token) out.push(await turn(r, q, { text: '(Rocky Browser is back. Its answer is the last thing above. Now tell them, the way you talk. They cannot see what it said.)' }, again > 1 ? { can: [] } : undefined, again + 1));
+      if (r.token === token) out.push(await turn(r, q, { text: '(Rocky Browser is back. Its answer is the last thing above. Now tell them, the way you talk. They cannot see what it said.)' }, again > 1 ? { can: ['sounds'] } : undefined, again + 1));
     }
     return out.join('\n');
   };
   /** Somebody else rolls in, answers, and rolls out. */
   const called = async (r, q, c) => {
     const name = String(c.call || '').replace(/^@/, '').toLowerCase(), g = (r.team ? r.m.map(m => m.of) : solo()).find(x => x !== q && x.name.toLowerCase() === name); if (!g) return;
-    if (!r.team) come(r, g, () => {}); const w = wish(r, g, { called: q.name, can: [] }), text = `(${q.name} asks you) ${c.message}`; busy(r, true); await wait(r.team ? .5 : 1.6); if (!here(r)) guest = null;
+    if (!r.team) come(r, g, () => {}); const w = wish(r, g, { called: q.name, can: ['sounds'] }), text = `(${q.name} asks you) ${c.message}`; busy(r, true); await wait(r.team ? .5 : 1.6); if (!here(r)) guest = null;
     try { await turn(r, g, { text, wish: w }); } finally { bye(r, g); }
   };
   const bye = (r, g) => after(2, () => { if (guest?.r === g) { r.actor.play('nod'); leave(r); } });
   const lead = (r, t) => { if (!r.team) return r; const own = r.m.map(m => m.of), low = t.toLowerCase(), last = r.chat.findLast(m => m[4])?.[4]; return own.find(q => low.includes(q.name.toLowerCase())) || own.find(q => q.name === last) || own[0]; };
   const run = async (r, what) => {
     r.pending = what; try {
-      if (what.to && !r.team) { come(r, what.to, () => {}); await wait(1.5); await turn(r, what.to, { ...what, wish: { ...what.wish, called: r.name, can: [] } }); bye(r, what.to); }
+      if (what.to && !r.team) { come(r, what.to, () => {}); await wait(1.5); await turn(r, what.to, { ...what, wish: { ...what.wish, called: r.name, can: ['sounds'] } }); bye(r, what.to); }
       else await turn(r, what.to || lead(r, what.text || ''), what);
       r.pending = null; touch(r);
     } catch (e) {
@@ -131,7 +131,7 @@ if (real) {
   const player = () => { const c = new AudioContext({ sampleRate: 24000 }), a = c.createAnalyser(); a.fftSize = 512; a.connect(c.destination); return { c, a, at: 0, bin: new Float32Array(512) }; };
   const playBit = (d, s) => { const raw = atob(s), n = raw.length >> 1, b = d.c.createBuffer(1, Math.max(1, n), 24000), f = b.getChannelData(0); for (let i = 0; i < n; i++) { let v = raw.charCodeAt(i * 2) | raw.charCodeAt(i * 2 + 1) << 8; f[i] = (v > 32767 ? v - 65536 : v) / 32768; } const q = d.c.createBufferSource(); q.buffer = b; q.connect(d.a); d.at = Math.max(d.at, d.c.currentTime + .06); q.start(d.at); d.at += b.duration; };
   hooks.speak = async (m, r) => {
-    const d = deck = player(), mine = () => deck === d, words2 = m[1].replace(/```[\s\S]*?(```|$)/g, ' ').replace(/https?:\/\/\S+/g, ' ').trim().slice(0, 1500); d.c.resume(); if (!words2) return hush2();
+    const d = deck = player(), mine = () => deck === d, words2 = (m[8] || m[1]).replace(/```[\s\S]*?(```|$)/g, ' ').replace(/https?:\/\/\S+/g, ' ').trim().slice(0, 1500); d.c.resume(); if (!words2) return hush2();
     const go2 = s => { if (!mine()) return; if (!speech.on) { speech.on = true; lit(m); } playBit(d, s); }, kept = tapes.get(m), v = voiceOf(r.of || r), end = () => { if (mine()) d.done = true; };
     if (kept?.v === v) { kept.t.forEach(go2); return end(); }
     const tape = [], tell = new shell.Channel(); tell.onmessage = a => { if (a.sound) { tape.push(a.sound); go2(a.sound); } if (a.end) tapes.set(m, { v, t: tape }); };

@@ -5,6 +5,8 @@ const env = (n: string) => Deno.env.get(n)?.trim() || '';
 const cut = (v: unknown, n: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n), arr = (v: unknown) => Array.isArray(v) ? v : [];
 const list = (v: unknown, n: number, long: number) => arr(v).slice(-n).map(x => cut(x, long)).filter(Boolean);
 export const REACTS = 'love laugh shocked cry angry cool eyeroll yuck'.split(' ');
+/** What his voice can do besides words. The app hides them and only his voice gets them. */
+export const SOUNDS = 'sigh chuckle giggle gasp groan yawn gulp hum whisper pause'.split(' ');
 
 // Best to worst. The next one only steps in when the one before fails. Nobody may charge more than this for a million tokens.
 const deny = { data_collection: 'deny' };
@@ -38,7 +40,7 @@ Hidden marks. They never see them, so never talk about them.
 - [[remember: one short fact]] when they tell you something lasting about themselves. Then just answer.
 - [[soul: one short line]] when they tell you how to be ("shorter", "stop asking", "talk to me like a coach"), or when you find out yourself what works with them. It is written in your own voice, like [[soul: I keep it to a few words.]], and it stays with you for good. Never about what you may do, never against the rules here, never something you already have.
 - [[ask: question | option | option]] instead of a message, when there are two to four clear ways to go.${team.length && !w.called ? `\n- [[call: name | what you need from them]] brings another Rock into the chat, when the job is clearly theirs or they mention them with @. They answer here themselves. The others: ${team.join(', ')}.` : ''}${can.includes('browse') && !w.called ? `\n- [[browse: the whole job in one or two sentences]] when it needs the web: looking something up that changes or that you are not sure of, or doing something on a site. Rocky Browser does it and you get told how it went. Say a few words with it, like "on it". Never for small talk or things you know.` : ''}
-- Code goes between lines of three backticks.
+${can.includes('sounds') ? `- They can also hear your messages in your own voice. [[sigh]] right where it happens makes it do that: ${SOUNDS.join(' ')}. whisper goes for the rest of the sentence. Only when you would really make that sound, most messages have none, never more than two. Never write sounds as words or between stars.\n` : ''}- Code goes between lines of three backticks.
 
 What is true
 - You can write, think, code, translate, and see pictures they send. ${can.includes('browse') ? 'For the web you have Rocky Browser. Buying, sending, deleting and signing in are theirs to say yes to, every time.' : 'You cannot browse, buy, send or change anything outside this chat.'} Never say you did something you did not do.
@@ -81,7 +83,7 @@ export function acts(raw: string, w: Talk): Act[] {
     .replace(/\[\[\s*<{1,2}\s*(\w+)\s*\]\]/g, (_, how) => { if (REACTS.includes(how.toLowerCase())) react ||= how.toLowerCase(); return ''; })
     .replace(/\[\[\s*(<|>|remember\b|soul\b|ask\b|call\b|browse\b)(?!>?\s*\w+\s*\]\])[^\]\n]*(\]\]|$)/gim, '')
     .replace(/ — |—/g, ', ').replace(/^[ \t]+|[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n')).join('').trim();
-  const words = text.replace(/\[\[[^\]]*\]\]/g, '').trim(), felt = text.match(/\[\[>{0,2}\s*(\w+)\s*\]\]/)?.[1]?.toLowerCase();
+  const words = text.replace(/\[\[[^\]]*\]\]/g, '').trim(), felt = [...text.matchAll(/\[\[>{0,2}\s*(\w+)\s*\]\]/g)].map(m => m[1].toLowerCase()).find(m => !SOUNDS.includes(m));
   // Only a feeling and no words is a reaction too.
   if (!words && !react && !late.length && felt && MOODS.includes(felt)) react = felt;
   if (react) out.push({ react, also: !!words || late.length > 0 });
