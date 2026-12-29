@@ -71,7 +71,7 @@
 
   // What must never be in a picture: your own fields with something in them, and after you had the browser, also windows we cannot look into.
   if (what === 'veil') { const out = []; const look = d => { for (const e of d.querySelectorAll('input,iframe')) { const b = box(e); if (b.w < 2 || b.h < 2 || b.y > H || b.y + b.h < 0) continue; let shut = false; if (e.matches('iframe')) { try { if (e.contentDocument?.body) { look(e.contentDocument); continue; } } catch { } shut = !!a.all; } if (shut || (e.matches('input') && yours(e) && e.value)) { const p = glass(b.x, b.y), q = glass(b.x + b.w, b.y + b.h); out.push([p.x, p.y, q.x, q.y].map(Math.round)); } } }; look(document); return JSON.stringify({ boxes: out }); }
-  let e = window.__rocky?.[a.number - 1]; const bad = why => JSON.stringify({ no: why });
+  let e = window.__rocky?.[a.number - 1]; const bad = why => JSON.stringify({ no: why }); if (['tap', 'write', 'spot', 'what'].includes(what) && !(a.number > 0)) return bad('Nothing happened. You did not say which number.');
   /** What the rules want to know about a thing. */
   const about = e => ({ word: word(e), yours: yours(e), go: e.matches('a[href]') && !/button/.test(e.getAttribute('role')) && !e.getAttribute('href').startsWith('#') && !e.getAttribute('href').startsWith('javascript'), send: !!e.closest('form') && (e.type === 'submit' || (e.matches('button') && !e.getAttribute('type'))), post: e.closest('form')?.method === 'post' || e.matches('textarea') || e.isContentEditable, search: !!e.closest('[role=search],form[action*=search]') || !!e.closest('form')?.querySelector('input[type=search],input[name=q]') });
   // A spot he sees in the picture: what is really there?

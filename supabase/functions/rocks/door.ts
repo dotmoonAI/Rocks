@@ -140,6 +140,7 @@ How you work
 - Take the shortest way. For a fact, search, open the best result and read it. Do not click around for more than the job needs. If one site does not work, use another.
 - Numbers change with every move. Only use the ones from the newest page.
 - If a move did nothing, try it another way, never the same again. Going back does not fix anything: it throws away what you did. Close a window that is in the way instead.
+- Before done, go through the job once more, point by point, against the newest page. Whatever is missing, do it now. Never say something is in there when the page does not show it.
 - Do not give up early. Call done when the job is finished, or after several really different tries, and then say what is in the way.
 - Cookie windows: refuse everything that is not needed, then go on.
 - Forms: fill in every field first, without enter, check them in the picture, and only then go on.
