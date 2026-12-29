@@ -34,8 +34,12 @@ class MainActivity : TauriActivity() {
     webView.overScrollMode = WebView.OVER_SCROLL_NEVER
     webView.settings.textZoom = 100
     webView.settings.mediaPlaybackRequiresUserGesture = false
-    // The page may still be loading when the bars are measured.
-    for (wait in longArrayOf(50, 300, 900, 2000)) webView.postDelayed({ tell() }, wait)
+    knock(webView)
+  }
+
+  /** On a slow phone the page is still loading when the bars are measured, so ask until it has heard. */
+  private fun knock(webView: WebView) {
+    webView.evaluateJavascript("$edges;!!window.Edges") { heard -> if (heard != "true") webView.postDelayed({ knock(webView) }, 100) }
   }
 
   private fun tell() { page?.evaluateJavascript(edges, null) }
