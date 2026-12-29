@@ -16,3 +16,4 @@ Agent platform prototype: a flat round character and the "Make a Rock" flow. Ful
 - Platforms, in order: Android, Windows, Mac, Linux.
 - Built with: a Rust engine (connection, model chain, saved chats), the HTML and canvas screens we have, Tauri for the apps, and one small Supabase function (sign in, usage count, short-lived Google pass). No C. Fast replies matter most.
 - Layout reference for log in, home and chat: `references/grok-bot/NOTES.md`.
+- Git: every commit is in DotMoon's name (`157812386+dotmoonAI@users.noreply.github.com`), as author and committer. No co-author, session or "generated with" lines.
