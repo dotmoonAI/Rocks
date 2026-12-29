@@ -325,11 +325,11 @@ if (real) {
     const rank = { need: 0, look: 1, work: 1, new: 2, rest: 3 }; const needs = all.filter(r => r.act === 'need').length; return { n: needs || jobs.size, word: all.some(r => r.act === 'need') ? T('needs you') : all.some(r => r.since) ? T('working') : T('All asleep'), all: all.sort((a, b) => rank[a.act] - rank[b.act] || a.since - b.since).slice(0, 40) };
   };
   const widgets = () => { if (!Wd || !me.user || !rocks[0]?.id) return; hooks.times && solo().some(r => !r.when) && hooks.times(); const now = JSON.stringify(crew5()); if (now !== told5) Wd.tell(told5 = now); };
-  if (Wd) setInterval(widgets, 600);
+  if (Wd) { setInterval(widgets, 600); hooks.work = () => queueMicrotask(widgets); }   // at once when somebody starts or stops: you may be leaving right now
   /** You tapped somebody on the home screen. */
   window.Visit = () => { if (!me.user || ['in', 'hello'].includes(screen)) return; const id = Wd?.tapped(), r = id && rocks.find(q => q.id === id); if (!r || (screen === 'chat' && hero.r === r)) return; shutPops(); if (screen === 'web') return offWeb(r); if (screen !== 'home') home(); open(r); };
   // out of sight the page is not drawn, but time still passes for whoever works
-  { let was = 0; setInterval(() => { const now = performance.now(); if (document.hidden && !App.manual && rocks.some(r => r.busy)) beat(Math.min(1.2, (now - was) / 1000)); was = now; }, 200); }
+  { let was = 0; const late = () => { const now = performance.now(); if (document.hidden && !App.manual && rocks.some(r => r.busy)) beat(Math.min(1.2, (now - was) / 1000)); was = now; }; setInterval(late, 200); window.Beat = () => { late(); widgets(); }; }   // Android knocks too (Awake.kt), in case it slows our own clock down
 
   // ---- the back button and the edges of the screen. The Android side calls these
   const back = () => { if (document.querySelector('.pop.on')) return shutPops(); if (screen === 'home') return $('#home').classList.contains('find') && seek(false); ({ make: () => $('#undo').click(), team: () => $('#alone').click(), chat: () => $('#leave').click(), page: () => $('#shut').click(), soul: () => $('#unsoul').click(), web: webBack, you: () => $('#home2').click(), set: () => $('#unset').click(), vault: () => $('#unvault').click(), off: () => $('#flee').click(), year: () => $('#cheers').click(), hello: () => $('#unhello').hidden || $('#unhello').click() })[screen]?.(); };

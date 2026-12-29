@@ -94,7 +94,7 @@ abstract class Wid : AppWidgetProvider() {
     runCatching {
       if (!fresh && drawn[id] == looks) m.partiallyUpdateAppWidget(id, RemoteViews(c.packageName, layout).also { words(c, it, w, h) })
       else { m.updateAppWidget(id, draw(c, id, w, h).also { words(c, it, w, h) }); drawn[id] = looks }
-    }
+    }.onFailure { android.util.Log.w("Rocks", "widget", it) }
   }
   abstract val layout: Int
 

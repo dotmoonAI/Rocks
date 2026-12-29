@@ -56,6 +56,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(place.also { it.page = webView }, "PlaceDoor")
     webView.addJavascriptInterface(Update(this, webView), "UpdateDoor")
     webView.addJavascriptInterface(WidgetDoor(this), "WidgetDoor")
+    Awake.beat = { webView.evaluateJavascript("window.Beat&&Beat()", null) }
     knock(webView)
   }
 
@@ -78,6 +79,7 @@ class MainActivity : TauriActivity() {
 
   /** Out of sight, locked. */
   override fun onStop() { vault?.lock(); super.onStop() }
+  override fun onDestroy() { Awake.beat = null; super.onDestroy() }
 
   /** On a slow phone the page is still loading when the bars are measured, so ask until it has heard. */
   private fun knock(webView: WebView) {

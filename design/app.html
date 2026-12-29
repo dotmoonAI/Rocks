@@ -488,7 +488,7 @@ const reply = (r, text, act, by) => {
   const f = moods(text), t = bareText(text), m = ['his', t, null, null, by || null, 0, null, f[0] || null, aloud(text)], who = by ? r.m?.find(q => q.name === by) || (guest?.r.name === by ? guest.r : r) : r; r.chat.push(m); r.last = t; r.when = 'now';
   if (hero.r === r && screen === 'chat') { bubble(m); if (r.always || who.always || who.of?.always) speech.next.push([m, who]); } else r.fresh = true; if (f.length) f.slice(0, 3).forEach((k, i) => i ? after(i * 2.4, () => who.feel(k)) : who.feel(k)); else if (act) who.actor.play(act); hooks.said?.(r, m); return m;
 };
-const busy = (r, on) => { r.busy = on; if (!on) seeking(r); if (hero.r !== r) return; $('#say').classList.toggle('busy', on); $('#send').setAttribute('aria-label', on ? T('Stop') : T('Send')); };
+const busy = (r, on) => { r.busy = on; if (!on) seeking(r); hooks.work?.(); if (hero.r !== r) return; $('#say').classList.toggle('busy', on); $('#send').setAttribute('aria-label', on ? T('Stop') : T('Send')); };
 let job = null;
 const work = (r, s, f, who = r) => { busy(r, true); r.look = null; r.now = who; who.look = null; who.actor.play('think'); job = after(s, () => { busy(r, false); who.actor.play('idle'); f(); }); };
 // one Rock calls another: he rolls in, they look at each other, he works, he answers, he rolls out
