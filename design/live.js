@@ -5,11 +5,11 @@ if (real) {
 
   // ---- saving: a moment after anything changes, and right away when the app goes to the back
   let due = null; const KEEP = 4000, trim = r => { if (r.chat.length > KEEP + 500) { r.chat = r.chat.slice(-KEEP); r.skip = Math.max(0, (r.skip || 0) - 500); } return r.chat; };   // cut in big steps: the brain reads what stayed the same almost for free
-  const pack = r => ({ id: r.id, name: r.name, last: r.last, at: r.at, fresh: !!r.fresh, always: !!r.always, chat: trim(r).map((m, i, L) => { m = m.slice(0, 9); if (m[6]?.length > 9 && i < L.length - 300) m[6] = 'was'; return m; }), ...(r.team ? { crew: r.m.map(q => q.of.id) } : { colour: r.body, wear: wear(r), cap: r.gear.cap, lent: r.lent, voice: voiceOf(r), soul: r.soul || [] }) });
-  const saveNow = () => { if (!due) return; clearTimeout(due); due = null; ask('save', { all: { v: 1, notes: know.notes, web: web.lately, won, rocks: rocks.map(pack) } }).catch(() => {}); }, save = () => { clearTimeout(due); due = setTimeout(saveNow, 300); };
+  const pack = r => ({ id: r.id, name: r.name, last: r.last, at: r.at, fresh: !!r.fresh, always: !!r.always, chat: trim(r).map((m, i, L) => { m = m.slice(0, 9); if (m[6]?.length > 9 && i < L.length - 300) m[6] = 'was'; return m; }), ...(r.team ? { crew: r.m.map(q => q.of.id) } : { colour: r.body, wear: wear(r), voice: voiceOf(r), soul: r.soul || [] }) });
+  const saveNow = () => { if (!due) return; clearTimeout(due); due = null; ask('save', { all: { v: 1, notes: know.notes, web: web.lately, rocks: rocks.map(pack) } }).catch(() => {}); }, save = () => { clearTimeout(due); due = setTimeout(saveNow, 300); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { saveNow(); hush2(); } });
   const unpack = d => {
-    const made = (d.rocks || []).filter(q => !q.crew).map(q => { const r = new Rock(q.name, q.colour, { id: q.id, last: q.last, at: undefined, fresh: q.fresh, always: q.always, voice: q.voice, soul: q.soul || (q.aim ? [[q.aim, 'me', 0]] : []), chat: q.chat || [] }); r.at = q.at; Object.assign(r.gear, q.wear); r.gear.cap = q.cap; r.lent = q.lent; return r; }), by = id => made.find(r => r.id === id);
+    const made = (d.rocks || []).filter(q => !q.crew).map(q => { const r = new Rock(q.name, q.colour, { id: q.id, last: q.last, at: undefined, fresh: q.fresh, always: q.always, voice: q.voice, soul: q.soul || (q.aim ? [[q.aim, 'me', 0]] : []), chat: q.chat || [] }); r.at = q.at; Object.assign(r.gear, q.wear); return r; }), by = id => made.find(r => r.id === id);
     rocks.length = 0; for (const q of d.rocks || []) { if (!q.crew) { rocks.push(by(q.id)); continue; } const m = q.crew.map(by).filter(Boolean); if (m.length) rocks.push(new Team(q.name, m, { id: q.id, last: q.last, at: q.at, fresh: q.fresh, always: q.always, chat: q.chat || [] })); }
   };
   hooks.times = () => { const now = Date.now(); rocks.forEach(r => { const a = r.at || now, s = (now - a) / 1000; r.when = s < 60 ? 'now' : new Date(a).toDateString() === new Date().toDateString() ? new Date(a).toLocaleTimeString(LOC(), { hour: 'numeric', minute: '2-digit' }) : s < 6 * 86400 ? new Date(a).toLocaleDateString(LOC(), { weekday: 'short' }) : new Date(a).toLocaleDateString(LOC(), { day: 'numeric', month: 'short' }); }); rocks.sort((a, b) => (b.at || 0) - (a.at || 0)); };
@@ -239,24 +239,19 @@ if (real) {
     } catch (e) { if (at !== page || screen !== 'set') return; hero.r.actor.play('idle'); if (page === 'key' && /address/.test(String(e))) $('#where4').hidden = false; b.textContent = was; ready3(); say3(e === 'offline' ? T('No wifi, or nobody at that address.') : T(String(e)), 'confused'); }
   };
 
-  // ---- New Year. Everybody gets a party hat and a bow, and it stays in the wardrobe. After the party they put it away by themselves, unless you dressed them
-  const party = (d = new Date()) => d.getMonth() === 11 && d.getDate() === 31 ? d.getFullYear() + 1 : d.getMonth() === 0 && d.getDate() < 3 ? d.getFullYear() : 0;
-  const newYear = () => {
-    const y = party(); if (!y) { let any = false; solo().forEach(r => { if (r.lent !== undefined) { r.gear.hat = !!r.lent; r.gear.cap = undefined; r.lent = undefined; any = true; } }); if (any) save(); return; }
-    if (won.includes(y) || !solo().length) return; won.push(y);
-    solo().forEach((r, i) => { r.lent = !!r.gear.hat && !r.gear.cap; after(.7 + i * .16, () => { r.gear.hat = true; r.gear.cap = 'party'; r.since.hat = 0; r.feel('party'); }); });
-    const r = solo()[0], m = T('Happy New Year! We all got a hat. And you get double messages until January 2.'); r.chat.push(['day', Date.now()], ['his', m, null, null, null, 0, null, 'party']); r.last = m; r.at = Date.now(); r.fresh = true; save();
-  };
+  // ---- New Year's screen: once, the first time home is open on January 1 or 2. Whoever is here at midnight sees it right then
+  const newYear = () => { const d = new Date(), y = d.getFullYear(); if (screen !== 'home' || document.hidden || d.getMonth() || d.getDate() > 2 || !solo().length || localStorage.getItem('year') === String(y)) return; localStorage.setItem('year', y); hero.hide = true; year.open(solo(), y); go('year'); };
+  { const wasWent = hooks.went; hooks.went = to => { wasWent?.(to); if (to === 'home') after(.6, newYear); }; document.addEventListener('visibilitychange', () => after(.3, newYear)); const d = new Date(), left = new Date(d.getFullYear() + 1, 0, 1) - d; if (left < 2e9) setTimeout(newYear, left + 200); }
 
   // ---- the back button and the edges of the screen. The Android side calls these
-  const back = () => { if (document.querySelector('.pop.on')) return shutPops(); if (screen === 'home') return $('#home').classList.contains('find') && seek(false); ({ make: () => $('#undo').click(), team: () => $('#alone').click(), chat: () => $('#leave').click(), page: () => $('#shut').click(), soul: () => $('#unsoul').click(), web: webBack, you: () => $('#home2').click(), set: () => $('#unset').click(), vault: () => $('#unvault').click(), off: () => $('#flee').click() })[screen]?.(); };
+  const back = () => { if (document.querySelector('.pop.on')) return shutPops(); if (screen === 'home') return $('#home').classList.contains('find') && seek(false); ({ make: () => $('#undo').click(), team: () => $('#alone').click(), chat: () => $('#leave').click(), page: () => $('#shut').click(), soul: () => $('#unsoul').click(), web: webBack, you: () => $('#home2').click(), set: () => $('#unset').click(), vault: () => $('#unvault').click(), off: () => $('#flee').click(), year: () => $('#cheers').click() })[screen]?.(); };
   addEventListener('popstate', () => { back(); if (screen !== 'home' && screen !== 'in') history.pushState({ deep: 1 }, ''); });
   window.Edges = (t, b, keys) => { edge.top = t; edge.bot = keys ? 0 : b; document.documentElement.style.setProperty('--top', t + 'px'); document.documentElement.style.setProperty('--bot', edge.bot + 'px'); if (!keys && body.classList.contains('typing')) document.activeElement?.blur(); seat(); if (screen === 'chat') log.scrollTop = 1e6; };
   if (window.EDGES) Edges(...window.EDGES);
 
   ask('mine').then(o => { if (o) own = o; }).catch(() => {});
   ask('start').then(({ me: user, all }) => {
-    me.user = user; if (all?.rocks?.length) { know.notes = all.notes || []; web.lately = all.web || []; won.push(...(all.won || [])); unpack(all); }
+    me.user = user; if (all?.rocks?.length) { know.notes = all.notes || []; web.lately = all.web || []; unpack(all); }
     rocks.forEach(r => r.id ||= newId()); initial(); if (user && rocks[0]?.at) { $('#app').animate([{ opacity: 0 }, { opacity: 1 }], 200); return home(); } if (user) { pebble.at = 0; } go('in'); intro(); if (user) after(7.1, welcome);
   });
   App.live = { me, wish, pack, save: saveNow };
