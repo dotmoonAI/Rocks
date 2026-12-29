@@ -3,6 +3,8 @@ import base64, pathlib, re
 here = pathlib.Path(__file__).parent; root = here.parent
 engine = re.search(r'<script id="engine">(.*?)</script>', (root / 'index.html').read_text(), re.S).group(1)
 page = (here / 'app.html').read_text()
+for f in ('app.html', 'live.js'):
+    bad = re.findall(r'<[^<>]* style=.{0,30}', re.sub(r'/\*.*?\*/', '', (here / f).read_text(), flags=re.S)); assert not bad, f'{f}: inline styles do not work in the phone app: {bad}'
 font = lambda n: 'data:font/woff2;base64,' + base64.b64encode((here / 'fonts' / n).read_bytes()).decode()
 faces = ''.join(f"@font-face{{font-family:Inter;font-weight:500;font-display:block;src:url({font(n)}) format('woff2');unicode-range:{r}}}" for n, r in [
     ('inter-latin-ext-500-normal.woff2', 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF'),

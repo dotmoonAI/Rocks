@@ -7,6 +7,7 @@
 :root{--bg:#17171a;--up:#26262b;--ink:#fff;--muted:#d2d2d8;--dim:#9b9ba6;--his:#f4f4f4;--on-his:#1d1d1d;--top:0px;--bot:0px;--kb:0px;color-scheme:dark;
 --sp:linear(0,.078 4%,.207 8%,.345 12%,.473 16%,.583 20%,.674 24%,.749 28%,.807 32%,.853 36%,.889 40%,.938 48%,.966 56%,.982 64%,.993 76%,.998 88%,1)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+/* No style="" anywhere: the phone app's security policy drops it without a word. build.py checks. */
 html,body{height:100%;margin:0;overflow:hidden;overflow:clip}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,.m,#read{-webkit-user-select:text;user-select:text}/* a slow press on a button is still a press */
 body{background:var(--bg);color:var(--ink);font:500 16px/1.4 Inter,system-ui,sans-serif}
@@ -152,6 +153,7 @@ input::placeholder{color:#6d6d78;opacity:1}
 #finger{display:none;position:absolute;z-index:10;width:44px;height:44px;margin:-22px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #0003;opacity:0;pointer-events:none}
 .mock #finger{display:block}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+b.mid{font-weight:500}#flee{background:#ffffff1c}svg.flip{transform:rotate(180deg)}.hues i.any{background:conic-gradient(#ff5f57,#ffd23c,#5fd068,#2fc4b2,#4f9bff,#7b61ff,#ff7eb6,#ff5f57)}
 </style></head><body>
 <div id="app">
 <section id="in"><canvas id="crowd"></canvas><h1>Meet Rocks.<small>by DotMoon</small></h1>
@@ -173,12 +175,12 @@ input::placeholder{color:#6d6d78;opacity:1}
 <div class="pop glass" id="add"><button data-a="photo"><svg viewBox="0 0 24 24"><rect x="3.500" y="4.500" width="17" height="15" rx="4"/><path d="m4 16.500 4.500-4 4 3.500 3-2.500 4.500 4"/></svg>Photo</button><button data-a="file"><svg viewBox="0 0 24 24"><path d="M3.500 8a3 3 0 0 1 3-3h3l2.500 2.500h5.500a3 3 0 0 1 3 3V16a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3z"/></svg>File</button><button data-a="call"><svg viewBox="0 0 24 24"><circle cx="8" cy="13" r="5"/><circle cx="18" cy="9" r="3.500"/></svg>Call a Rock</button></div><div class="pop glass" id="at"></div><div class="glass deep" id="shot"></div><input type="file" id="pic" accept="image/*" hidden><input type="file" id="doc" accept="text/*,.md,.json,.csv,.js,.ts,.py,.rs,.html,.css,.xml,.yml,.yaml,.toml,.sql,.log" hidden></section>
 
 <section id="page"><button class="circle glass back" id="shut" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
-<form class="form" autocomplete="off"><input class="big" id="rename" aria-label="Name" maxlength="24" spellcheck="false"><div class="panel"><div class="hues"></div></div><div class="panel" id="wear"></div><div class="panel" id="tone"><button type="button" id="hum"><svg viewBox="0 0 24 24"><path d="M4.500 9.800v4.400h3.200l4.800 4V5.800l-4.800 4zM16 9.200a4 4 0 0 1 0 5.600M18.600 6.600a7.700 7.700 0 0 1 0 10.800"/></svg><b style="font-weight:500"></b></button><span>Always speak</span><button type="button" class="flip" role="switch" id="always" aria-label="Always speak"></button></div><button type="button" class="quiet" id="bye">Say goodbye</button></form></section>
+<form class="form" autocomplete="off"><input class="big" id="rename" aria-label="Name" maxlength="24" spellcheck="false"><div class="panel"><div class="hues"></div></div><div class="panel" id="wear"></div><div class="panel" id="tone"><button type="button" id="hum"><svg viewBox="0 0 24 24"><path d="M4.500 9.800v4.400h3.200l4.800 4V5.800l-4.800 4zM16 9.200a4 4 0 0 1 0 5.600M18.600 6.600a7.700 7.700 0 0 1 0 10.800"/></svg><b class="mid"></b></button><span>Always speak</span><button type="button" class="flip" role="switch" id="always" aria-label="Always speak"></button></div><button type="button" class="quiet" id="bye">Say goodbye</button></form></section>
 
-<section id="off"><canvas id="field"></canvas><button class="circle back" id="flee" aria-label="Back" style="background:#ffffff1c"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><h2>No wifi.<small>He's bored.</small></h2><div id="score"><span>0</span><small></small></div><button class="white" id="roll">Play</button></section>
+<section id="off"><canvas id="field"></canvas><button class="circle back" id="flee" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><h2>No wifi.<small>He's bored.</small></h2><div id="score"><span>0</span><small></small></div><button class="white" id="roll">Play</button></section>
 
 <div id="flood"></div><canvas id="hero"></canvas>
-<div id="bar"><b style="font-weight:500">9:41</b><span><svg id="wifi" viewBox="0 0 24 24"><path d="M12 20.5 1.8 8.2C7.900 3.200 16.100 3.200 22.200 8.200z"/></svg><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18.500" rx="2.800"/></svg></span></div>
+<div id="bar"><b class="mid">9:41</b><span><svg id="wifi" viewBox="0 0 24 24"><path d="M12 20.5 1.8 8.2C7.900 3.200 16.100 3.200 22.200 8.200z"/></svg><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18.500" rx="2.800"/></svg></span></div>
 <div id="keys"></div><div id="home-line"></div><div id="finger"></div>
 </div>
 <script>/*MODELS*/</script><script>/*NAMES*/</script><script>/*ENGINE*/</script>
@@ -372,7 +374,7 @@ const bubble = (m, quiet) => {
 };
 // ---- like, dislike, copy, speak: under his last message. Tap an older one and they come to it
 const ART = { up: '<svg viewBox="0 0 24 24"><path d="M8 11.200 11.600 4c1.700 0 2.700 1.200 2.500 2.800l-.5 3.300h4.300a2.100 2.100 0 0 1 2 2.500l-1.100 5.300a2.300 2.300 0 0 1-2.300 1.900H8zM4.300 11.200v8.600"/></svg>', copy: '<svg viewBox="0 0 24 24"><rect x="8.500" y="8.500" width="11.500" height="11.500" rx="3.500"/><path d="M15.500 5.400A3 3 0 0 0 12.700 4H7a3 3 0 0 0-3 3v5.700a3 3 0 0 0 1.400 2.800"/></svg>', tick: '<svg class="alt" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>', speak: '<svg viewBox="0 0 24 24"><path d="M4.500 9.800v4.400h3.200l4.800 4V5.800l-4.800 4zM16 9.200a4 4 0 0 1 0 5.600M18.600 6.600a7.700 7.700 0 0 1 0 10.800"/></svg>', stop: '<svg class="alt" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="4" fill="currentColor" stroke="none"/></svg>' };
-ART.down = ART.up.replace('<svg', '<svg style="rotate:180deg"');
+ART.down = ART.up.replace('<svg', '<svg class="flip"');
 const acts = { el: null, d: null }, lastHis = () => { const L = [...log.children].filter(n => n.msg && n.msg[0] !== 'did' && n.msg[0] !== 'oops'); return L.at(-1)?.msg[0] === 'his' ? L.at(-1) : null; };
 const stick = m => { const d = m.d; if (!d) return; d.querySelector('.mark')?.remove(); if (m[5] && acts.d !== d) { const i = document.createElement('i'); i.className = 'mark'; i.innerHTML = m[5] > 0 ? ART.up : ART.down; d.append(i); } };
 const voicer = m => m[4] ? hero.r.m?.find(q => q.name === m[4]) || (guest?.r.name === m[4] ? guest.r : named(m[4])) || hero.r : hero.r;
@@ -435,7 +437,8 @@ $('#text').onfocus = () => { type(true); hooks.warm?.(); for (let i = 1; i < 14;
 $('#who').onclick = () => { if (hero.r.team && !real) return hero.r.actor.play('nod'); if (hero.r.team) return hooks.team(hero.r); $('#text').blur(); fill(); go('page'); hero.r.actor.play('spin'); };
 
 // ---- colours, name and things, for Make a Rock and his page
-all('.hues').forEach(h => { h.innerHTML = Object.entries(DYES).map(([n, c]) => `<button type="button" data-h="${c}" aria-label="${n}"><i style="background:${c}"></i></button>`).join('') + '<button type="button" data-h="" aria-label="Pick for me"><i style="background:conic-gradient(#ff5f57,#ffd23c,#5fd068,#2fc4b2,#4f9bff,#7b61ff,#ff7eb6,#ff5f57)"></i></button>'; });
+all('.hues').forEach(h => { h.innerHTML = Object.entries(DYES).map(([n, c]) => `<button type="button" data-h="${c}" aria-label="${n}"><i></i></button>`).join('') + '<button type="button" data-h="" aria-label="Pick for me"><i class="any"></i></button>'; });
+all('.hues button').forEach(b => { if (b.dataset.h) b.firstChild.style.background = b.dataset.h; });
 const marks = () => all('.hues button').forEach(b => b.setAttribute('aria-pressed', !!hero.r && !!b.dataset.h && gap(b.dataset.h, hero.r.body) < 16));
 all('.hues button').forEach(b => b.onclick = () => { const r = hero.r, keep = r.gear, on = {}; r.colour = b.dataset.h || null; for (const k in GEAR) on[k] = keep[k]; r.read(); if (screen === 'page') for (const k in GEAR) { r.gear[k] = on[k]; r.since[k] = 9; } marks(); thumbs(); });
 $('#new').onclick = () => { if ($('#home').classList.contains('find')) return seek(false); hero.r = bare(new Rock('', null, { at: 0 })); Object.assign(hero, { x: W() - 37, y: top() + 33, R: 4, vx: 0, vy: 0, vR: 0, hide: false }); $('#name').value = ''; $('#keep').disabled = true; go('make'); marks(); $('#crewup').hidden = !real || rocks.filter(r => !r.team).length < 2; seat(); after(.55, () => $('#name').focus()); };
