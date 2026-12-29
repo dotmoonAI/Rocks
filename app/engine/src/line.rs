@@ -114,13 +114,15 @@ async fn talk(line: &mut Line, wish: &Value, say: &Say, tell: &impl Fn(Act)) -> 
         send(json!({ "toolResponse": { "functionResponses": [{ "id": id, "name": "call", "response": { "result": how }, "scheduling": "SILENT" }] } }))?;
         return Ok(());
     }
-    if !say.picture.is_empty() { send(json!({ "realtimeInput": { "video": { "mimeType": "image/jpeg", "data": say.picture } } }))?; }
+    // A picture is part of the message. Sent as a video frame, every model throws it away.
+    let picture = json!({ "inlineData": { "mimeType": "image/jpeg", "data": say.picture } }); let turn = |parts: Value, done: bool| json!({ "clientContent": { "turns": [{ "role": "user", "parts": parts }], "turnComplete": done } });
+    if !say.picture.is_empty() && !say.voice.is_empty() { send(turn(json!([picture]), false))?; }
     if !say.voice.is_empty() {
         if by_hand { send(json!({ "realtimeInput": { "activityStart": {} } }))?; }
         for piece in &say.voice { send(json!({ "realtimeInput": { "audio": { "mimeType": "audio/pcm;rate=16000", "data": piece } } }))?; }
         send(json!({ "realtimeInput": if by_hand { json!({ "activityEnd": {} }) } else { json!({ "audioStreamEnd": true }) } }))?;
-    } else if line.model.starts_with("gemini-2.5") {
-        send(json!({ "clientContent": { "turns": [{ "role": "user", "parts": [{ "text": say.text }] }], "turnComplete": true } }))?;
+    } else if !say.picture.is_empty() { send(turn(json!([picture, { "text": say.text }]), true))?;
+    } else if line.model.starts_with("gemini-2.5") { send(turn(json!([{ "text": say.text }]), true))?;
     } else { send(json!({ "realtimeInput": { "text": say.text } }))?; }
 
     let began = Instant::now(); let (mut heard, mut loud, mut acted, mut sound) = (String::new(), String::new(), false, false);

@@ -26,7 +26,7 @@ async fn world() -> (String, Arc<Mutex<Vec<Value>>>) {
     tokio::spawn(async move { loop {
         let (s, _) = ws.accept().await.unwrap();
         tokio::spawn(async move {
-            let mut w = tokio_tungstenite::accept_async(s).await.unwrap(); let mut step = 9;
+            let mut w = tokio_tungstenite::accept_async(s).await.unwrap(); let (mut step, mut seen) = (9, false);
             while let Some(Ok(m)) = w.next().await {
                 let Ok(v) = serde_json::from_slice::<Value>(&m.into_data()) else { continue }; let mut out = vec![];
                 if let Some(s) = v["setup"].as_u64() { step = s; out.push(json!({ "setupComplete": {} })); }
@@ -39,6 +39,11 @@ async fn world() -> (String, Arc<Mutex<Vec<Value>>>) {
                         _ => { out.push(call("remember", json!({ "fact": "Has a sister" }))); out.push(call("reply", json!({ "text": format!("[[>>wink]] {t}!") }))); out.push(call("call", json!({ "rock": "Tiny Chef", "message": "eggs?" }))); }
                     } }
                 }
+                // it only sees a picture that comes inside the message, like the real ones
+                let parts = &v["clientContent"]["turns"][0]["parts"]; if parts[0]["inlineData"]["data"] == "PIC" && parts[0]["inlineData"]["mimeType"] == "image/jpeg" {
+                    if v["clientContent"]["turnComplete"] == true { out.push(json!({ "toolCall": { "functionCalls": [{ "id": "p", "name": "reply", "args": { "text": format!("Saw it. {}", parts[1]["text"].as_str().unwrap()) } }] } })); } else { seen = true; }
+                }
+                if v["realtimeInput"].get("activityEnd").is_some() { out.push(json!({ "toolCall": { "functionCalls": [{ "id": "h", "name": "reply", "args": { "text": if seen { "Saw and heard it." } else { "Heard it." } } }] } })); }
                 for o in out { w.send(Message::text(o.to_string())).await.unwrap(); }
             }
         });
@@ -73,6 +78,10 @@ async fn a_whole_day() {
 
     assert_eq!(go(&e, "b", json!({ "rock": "Q" }), "loud").await.1, [json!({ "reply": "Said it." })]);
     assert_eq!(go(&e, "v", json!({ "read": true }), "read me").await.1, [json!({ "sound": "AAAA" }), json!({ "end": true })]);
+    // a picture, and a picture with a voice note
+    for (voice, answer) in [(vec![], "Saw it. what is this"), (vec!["AAAA".to_string()], "Saw and heard it.")] {
+        let got = Mutex::new(vec![]); e.turn("b", &json!({ "rock": "Q" }), Say { text: "what is this".into(), picture: "PIC".into(), voice, ..Default::default() }, |a| got.lock().unwrap().push(a)).await.unwrap(); assert_eq!(got.into_inner().unwrap(), [json!({ "reply": answer })]);
+    }
     // stop means stop
     let late = { let e = e.clone(); tokio::spawn(async move { go(&e, "b", json!({ "rock": "Q" }), "slow").await.0 }) }; tokio::time::sleep(Duration::from_millis(80)).await; e.stop("b"); assert_eq!(late.await.unwrap(), Err("stopped".into()));
 
