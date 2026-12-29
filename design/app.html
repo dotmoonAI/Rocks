@@ -8,6 +8,7 @@
 --sp:linear(0,.078 4%,.207 8%,.345 12%,.473 16%,.583 20%,.674 24%,.749 28%,.807 32%,.853 36%,.889 40%,.938 48%,.966 56%,.982 64%,.993 76%,.998 88%,1)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;overflow:clip}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,.m,#read{-webkit-user-select:text;user-select:text}/* a slow press on a button is still a press */
 body{background:var(--bg);color:var(--ink);font:500 16px/1.4 Inter,system-ui,sans-serif}
 #app{position:relative;height:100%;max-width:480px;margin:auto;overflow:hidden;overflow:clip}
 button{font:inherit;color:var(--ink);background:none;border:0;border-radius:99px;min-height:44px;padding:0 18px;cursor:pointer;touch-action:manipulation;transition:transform .35s var(--sp),opacity .25s}
@@ -221,9 +222,13 @@ class Rock {
   }
   paint(cv, w, h, x, y, R, gear = this.gear, p = this.p) {                                    // w, h, x, y, R in css pixels
     const r = Math.min(devicePixelRatio || 1, 3), W = Math.round(w * r), H = Math.round(h * r), c = cv.getContext('2d'); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); const b = hex(this.tint);
-    if (R > .5) draw(c, { ...p, x: p.x + (x - w / 2) / R }, { body: b, eye: eyeOn(b) }, gear, { w: W, h: H, k: R * r, drop: (y - h / 2) * r });
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); this.ink(c, r, { ...p, x: p.x + (x - w / 2) / R }, 0, 0, W, H, (y - h / 2) * r, R, gear);
   }
+  /** Straight onto a bigger canvas, with his middle at x, y. */
+  put(c, r, x, y, R, gear = this.gear, p = this.p) { const S = Math.ceil(R * (gear.hat || gear.laptop || gear.brush ? 3.9 : 2.7) * r / 2) * 2, X = Math.round(x * r - S / 2), Y = Math.round(y * r - S / 2); this.ink(c, r, p, X, Y, S, S, 0, R, gear); }
+  ink(c, r, p, x, y, w, h, drop, R, gear) { if (R <= .5) return; const b = hex(this.tint), job = [c, p, { body: b, eye: eyeOn(b) }, { ...gear }, { x, y, w, h, k: R * r, drop }]; Rock.jobs ? Rock.jobs.push(job) : draw(...job); }
+  /** Whatever is painted in here waits, and is drawn together. */
+  static together(f) { if (Rock.jobs) return f(); Rock.jobs = []; try { f(); } finally { const j = Rock.jobs; Rock.jobs = null; drawMany(j); } }
 }
 
 // ---- three of them, huddled together: a team chat
@@ -233,8 +238,8 @@ class Team {
   get look() { return this.m[0]?.look; } set look(v) { this.m?.forEach(r => r.look = v); }
   step(dt) { const at = { 1: [[0, 0, 1]], 2: [[-.55, 0, .56], [.55, 0, .56]], 3: [[0, -.52, .52], [-.59, .46, .52], [.59, .46, .52]], 4: [[-.52, -.52, .47], [.52, -.52, .47], [-.52, .52, .47], [.52, .52, .47]] }[Math.min(4, this.m.length)] || []; this.m.forEach((r, i) => { r.step(dt); const [x, y, k] = at[i] || at[0]; if (r.shown === 1) { r.ox = x; r.oy = y; r.big = k; } else { r.shown = .5; if (r.vbig === undefined) { r.ox = x; r.oy = y; } glide(r, 'ox', x, 9, dt); glide(r, 'oy', y, 9, dt); glide(r, 'big', k, 9, dt); } }); return this.p = { ...REST }; }
   paint(cv, w, h, x, y, R) {
-    const r = Math.min(devicePixelRatio || 1, 3), W = Math.round(w * r), H = Math.round(h * r), c = cv.getContext('2d'), t = this.t ||= document.createElement('canvas'); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); if (R > 1) this.m.forEach(m => { if (!m.big || !m.p) return; const q = R * m.big, S = Math.ceil(q * 3.4); m.paint(t, S, S, S / 2, S / 2, q); c.drawImage(t, (x + m.ox * R - S / 2) * r, (y + m.oy * R - S / 2) * r); });
+    const r = Math.min(devicePixelRatio || 1, 3), W = Math.round(w * r), H = Math.round(h * r), c = cv.getContext('2d'); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); if (R > 1) this.m.forEach(m => { if (!m.big || !m.p) return; m.put(c, r, x + m.ox * R, y + m.oy * R, R * m.big); });
   }
 }
 
@@ -312,8 +317,8 @@ const physics = dt => {
 };
 const paintPile = dt => {
   const cv = $('#crowd'), w = W(), h = H(), r = Math.min(devicePixelRatio || 1, 3), c = cv.getContext('2d'), CW = Math.round(w * r), CH = Math.round(h * r); if (cv.width !== CW || cv.height !== CH) { cv.width = CW; cv.height = CH; }
-  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, CW, CH); const tmp = paintPile.t ||= document.createElement('canvas'), bw = 300, bh = 270;
-  for (const o of pile) { if (!o.on) continue; const p = o.r.step(dt); p.x = p.y = 0; p.size = Math.min(p.size, 1.03); p.roll += o.turn; o.r.paint(tmp, bw, bh, bw / 2, bh / 2 + 10, o.R); c.drawImage(tmp, Math.round((o.x - bw / 2) * r), Math.round((o.y - bh / 2 - 10) * r)); }
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, CW, CH);
+  for (const o of pile) { if (!o.on) continue; const p = o.r.step(dt); p.x = p.y = 0; p.size = Math.min(p.size, 1.03); p.roll += o.turn; o.r.put(c, r, o.x, o.y, o.R, o.r.gear, p); }
 };
 const watch = (x, y, s) => { story.at = clock + s; story.spot = { x, y }; };
 $('#in').onpointermove = $('#in').onpointerdown = e => { const a = app.getBoundingClientRect(); watch(e.clientX - a.left, e.clientY - a.top, 1.2); };
@@ -490,7 +495,7 @@ const play = dt => {
 
 // ---- the loop
 const hcv = $('#hero'), fl = $('#flood');
-const tickAll = dt => {
+const tickAll = dt => Rock.together(() => tick1(dt)), tick1 = dt => {
   clock += dt; const due = jobs.filter(j => j.at <= clock); jobs = jobs.filter(j => j.at > clock); due.forEach(j => j.f());
   if ($('#in').classList.contains('on')) { if (clock >= story.drop) physics(dt); paintPile(dt); }
   if (screen === 'home' || from === 'home') rocks.forEach(r => { if (!r.cv?.isConnected || r === guest?.r) return; const mine = r === hero.r && !hero.hide; if (!mine) { r.step(dt); r.paint(r.cv, 80, 78, 40 + nudge(r), 41, rowR(r) * spring((clock - r.born) / .8)); } r.cv.style.opacity = mine ? 0 : 1; });

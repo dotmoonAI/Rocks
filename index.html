@@ -265,10 +265,12 @@ const Stage3D = (() => {
     return { pivot: [0.906, -0.377, 0.427], R: M, M: mul(M, mul(Z(.07 * Math.sin(t * 1.9) + .03 * Math.sin(t * 3.7)), X(.05 * Math.cos(t * 1.4)))), follow: 1 };
   };
   // w, h in pixels; k pixels per radius; drop = how far his centre sits below the middle, in pixels
-  return { cv, render(p, gear, w, h, k, drop, r0, fit, col) {
+  // cell: his place on a shared sheet, so that many are drawn first and copied once
+  const size = (w, h) => { if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } };
+  return { cv, size, render(p, gear, w, h, k, drop, r0, fit, col, cell) {
     const list = Object.keys(GEAR).filter(i => gear[i]); if (!list.length || fit < .02) return false;
-    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.colorMask(true, true, true, true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniform3f(uk, 2 * k / w, 2 * k / h, -2 * drop / h);
+    if (cell) { const y = cv.height - cell[1] - h; gl.enable(gl.SCISSOR_TEST); gl.scissor(cell[0], y, w, h); gl.viewport(cell[0], y, w, h); } else { size(w, h); gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, w, h); }
+     gl.clearColor(0, 0, 0, 0); gl.colorMask(true, true, true, true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniform3f(uk, 2 * k / w, 2 * k / h, -2 * drop / h);
     gl.colorMask(false, false, false, false); gl.uniform3f(uo, p.x, -p.y, 0); mat(X(0), r0 * .995); gl.uniform4f(uc, 0, 0, 0, 0); put(ball, true); gl.colorMask(true, true, true, true);
     for (const item of list.sort((a, b) => (a === 'glasses') - (b === 'glasses'))) {
       const { pivot, R, M, follow } = pose(item, p, gear.time || 0), z = fit * (gear.pop?.[item] ?? 1) * r0, hold = (R, M) => { const P = on3(R, pivot), Q = on3(M, pivot); gl.uniform3f(uo, p.x * follow + P[0] * r0 - Q[0] * z, -p.y * follow + P[1] * r0 - Q[1] * z, P[2] * r0 - Q[2] * z); mat(M, 2.2 * z); };
@@ -284,10 +286,10 @@ const Stage3D = (() => {
 })();
 
 // gear: { glasses: true, shape: 'heart', shades: false, shine: true, laptop: true, logo: 'wink', hat: true, dye: { hat: { Hat: '#7b61ff' } }, time: seconds, pop: { hat: 0 to 1 } }
-// view: { w, h, k, drop } in canvas pixels
+// view: { w, h, k, drop } in canvas pixels, and { x, y } when his box is not the whole canvas
 function draw(c, p, col, gear = {}, view) {
   const { shapes, r0 } = outlines(p), melt = clamp(p.split), show = 1 - mj(melt / .5), fit = 1 - mj(melt / .3);
-  c.setTransform(view.k, 0, 0, view.k, view.w / 2, view.h / 2 + view.drop);
+  const X0 = view.x || 0, Y0 = view.y || 0; c.setTransform(view.k, 0, 0, view.k, X0 + view.w / 2, Y0 + view.h / 2 + view.drop);
   c.save(); c.translate(p.x, p.y);
   c.save(); c.rotate(p.roll * (1 - mj(melt)));                                         // the row of dots stays level
   c.beginPath(); for (const s of shapes) { s.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); }
@@ -306,7 +308,19 @@ function draw(c, p, col, gear = {}, view) {
     }
   }
   c.restore();
-  if (Stage3D?.render(p, gear, view.w, view.h, view.k, view.drop, r0, fit, col)) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(Stage3D.cv, 0, 0); }
+  if (view.cell) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(drawMany.sheet, ...view.cell, view.w, view.h, X0, Y0, view.w, view.h); }
+  else if (view.cell === undefined && Stage3D?.render(p, gear, view.w, view.h, view.k, view.drop, r0, fit, col)) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(Stage3D.cv, 0, 0, view.w, view.h, X0, Y0, view.w, view.h); }
+}
+/** Many at once: jobs are lists of what draw() takes. Everything they wear is drawn on one sheet first. Copying the sheet once is what keeps cheap phones fast. */
+function drawMany(jobs) {
+  const MAX = 2048; let list = [], x = 0, y = 0, row = 0, wide = 0;
+  const go = () => { if (!list.length) return; if (wide) { Stage3D.size(Math.ceil(wide / 128) * 128, Math.ceil((y + row) / 128) * 128); for (const [, p, col, gear, v, o] of list) if (v.cell) Stage3D.render(p, gear, v.w, v.h, v.k, v.drop, o.r0, o.fit, col, v.cell); const t = drawMany.sheet ||= document.createElement('canvas'), { cv } = Stage3D, g = t.getContext('2d'); if (t.width < cv.width || t.height < cv.height) { t.width = Math.max(t.width, cv.width); t.height = Math.max(t.height, cv.height); } g.clearRect(0, 0, cv.width, cv.height); g.drawImage(cv, 0, 0); } for (const [c, p, col, gear, v] of list) draw(c, p, col, gear, v); list = []; x = y = row = wide = 0; };
+  for (const [c, p, col, gear, view] of jobs) {
+    const v = { ...view, cell: null }, o = { r0: 1, fit: 0 }; if (Stage3D && Object.keys(GEAR).some(k => gear[k])) { o.r0 = outlines(p).r0; o.fit = 1 - mj(clamp(p.split) / .3); }
+    if (o.fit >= .02) { if (v.w > MAX || v.h > MAX) { go(); draw(c, p, col, gear, view); continue; } if (x + v.w > MAX) { x = 0; y += row; row = 0; } if (y + v.h > MAX) go(); v.cell = [x, y]; x += v.w; row = Math.max(row, v.h); wide = Math.max(wide, x); }
+    list.push([c, p, col, gear, v, o]);
+  }
+  go();
 }
 
 // Change animation at any moment: leftover offset and speed melt away on the same spring.
