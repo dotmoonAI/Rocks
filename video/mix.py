@@ -3,12 +3,12 @@ import pathlib, re, subprocess
 here = pathlib.Path(__file__).parent; END = 44
 # What part of a recording is used, where in it the hit is, and how loud that hit is. Measured, so a cue below says when you hear it and how loud it is.
 CUT = {'hop': (0, .05, .3, .34), 'land': (0, .04, .3, .20), 'off': (.05, .17, .85, .32), 'key': (.72, .74, .82, .13), 'pile': (.42, .44, 1.9, .49), 'like2': (0, .0, .5, .54), 'wink': (0, .04, .6, .08), 'stroke': (.2, .33, 1, .04), 'clack': (.69, .71, .95, .40),
-       'roll': (.1, .3, 1.4, .27), 'whoosh': (.03, .13, .4, .70), 'pop': (.05, .06, .4, .82), 'chime': (0, .07, 1.2, .12), 'riser': (.3, 1.34, 1.42, .13), 'impact': (0, .01, 2.6, .85), 'rice': (.11, .11, 2.77, .36)}
-FALL = [6.26, 6.44, 6.59, 6.68, 6.74, 6.76, 6.78]; typing = lambda t, n, gap, db=-19: [('key', t + i * gap, db - (i % 3), 1 + (i * 7 % 5) * .05, 0) for i in range(n)]
+       'roll': (.1, .3, 1.4, .27), 'whoosh': (.03, .13, .4, .70), 'pop': (.05, .06, .4, .82), 'chime': (0, .07, 1.2, .12), 'riser': (.3, 1.34, 1.42, .13), 'impact': (0, .01, 2.6, .85), 'rice': (.11, .11, 2.77, .36), 'dominoes': (.24, .24, 1.86, .18)}
+FALL = [6.48, 6.63, 6.73, 7.40, 7.48, 7.54, 7.70]; typing = lambda t, n, gap, db=-19: [('key', t + i * gap, db - (i % 3), 1 + (i * 7 % 5) * .05, 0) for i in range(n)]
 # which, when, how loud (dB), pitch, where (-1 left, 1 right)
 CUES = [
  # the row of phones
- ('roll', 2.5, -15, .9, -.5), ('whoosh', 5.75, -22, .7, -.4), ('clack', 6.24, -3, .8, -.4), *[('clack', t, -7 + i * .6, .9 + i * .045, -.35 + i * .12) for i, t in enumerate(FALL)], ('land', 8, -4, .7, .3), ('impact', 8, -5, 1, 0),
+ ('roll', 2.5, -15, .9, -.5), ('whoosh', 5.75, -22, .7, -.4), ('clack', 6.24, -3, .8, -.4), *[('clack', t, -7 + i * .6, .9 + i * .045, -.35 + i * .12) for i, t in enumerate(FALL)], ('dominoes', 6.5, 1, 1.3, -.1), ('dominoes', 6.74, 1, 2.1, .25), ('dominoes', 6.8, -1, 2.6, -.3), ('whoosh', 7.12, -2, .55, 0), ('land', 8, -4, .7, .3), ('impact', 8, -5, 1, 0),
  # three names
  ('whoosh', 8.06, -13, .9, 0), ('roll', 8.45, -13, 1, -.4), *typing(9, 10, .068), *typing(11.4, 9, .068), *typing(13.35, 12, .054), *[x for i, t in enumerate((10, 12, 14)) for x in (('pop', t, -7, 1 + i * .12, 0), ('chime', t + .03, -14, 1 + i * .12, .2), ('whoosh', t, -15, 1.1, 0))], *[('pop', t, -17, .7, 0) for t in (11.05, 13.05)],
  # paint, and everybody rolls in
