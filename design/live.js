@@ -5,28 +5,28 @@ if (real) {
 
   // ---- saving: a moment after anything changes, and right away when the app goes to the back
   let due = null; const KEEP = 4000, trim = r => { if (r.chat.length > KEEP + 500) { r.chat = r.chat.slice(-KEEP); r.skip = Math.max(0, (r.skip || 0) - 500); } return r.chat; };   // cut in big steps: the brain reads what stayed the same almost for free
-  const pack = r => ({ id: r.id, name: r.name, last: r.last, at: r.at, fresh: !!r.fresh, always: !!r.always, chat: trim(r).map((m, i, L) => { m = m.slice(0, 9); if (m[6]?.length > 9 && i < L.length - 300) m[6] = 'was'; return m; }), ...(r.team ? { crew: r.m.map(q => q.of.id) } : { colour: r.body, wear: wear(r), voice: voiceOf(r), soul: r.soul || [] }) });
-  const saveNow = () => { if (!due) return; clearTimeout(due); due = null; ask('save', { all: { v: 1, notes: know.notes, web: web.lately, rocks: rocks.map(pack) } }).catch(() => {}); }, save = () => { clearTimeout(due); due = setTimeout(saveNow, 300); };
+  const pack = r => ({ id: r.id, name: r.name, last: r.last, at: r.at, fresh: !!r.fresh, always: !!r.always, chat: trim(r).map((m, i, L) => { m = m.slice(0, 9); if (m[6]?.length > 9 && i < L.length - 300) m[6] = 'was'; return m; }), ...(r.team ? { crew: r.m.map(q => q.of.id) } : { colour: r.body, wear: wear(r), cap: r.gear.cap, lent: r.lent, voice: voiceOf(r), soul: r.soul || [] }) });
+  const saveNow = () => { if (!due) return; clearTimeout(due); due = null; ask('save', { all: { v: 1, notes: know.notes, web: web.lately, won, rocks: rocks.map(pack) } }).catch(() => {}); }, save = () => { clearTimeout(due); due = setTimeout(saveNow, 300); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { saveNow(); hush2(); } });
   const unpack = d => {
-    const made = (d.rocks || []).filter(q => !q.crew).map(q => { const r = new Rock(q.name, q.colour, { id: q.id, last: q.last, at: undefined, fresh: q.fresh, always: q.always, voice: q.voice, soul: q.soul || (q.aim ? [[q.aim, 'me', 0]] : []), chat: q.chat || [] }); r.at = q.at; Object.assign(r.gear, q.wear); return r; }), by = id => made.find(r => r.id === id);
+    const made = (d.rocks || []).filter(q => !q.crew).map(q => { const r = new Rock(q.name, q.colour, { id: q.id, last: q.last, at: undefined, fresh: q.fresh, always: q.always, voice: q.voice, soul: q.soul || (q.aim ? [[q.aim, 'me', 0]] : []), chat: q.chat || [] }); r.at = q.at; Object.assign(r.gear, q.wear); r.gear.cap = q.cap; r.lent = q.lent; return r; }), by = id => made.find(r => r.id === id);
     rocks.length = 0; for (const q of d.rocks || []) { if (!q.crew) { rocks.push(by(q.id)); continue; } const m = q.crew.map(by).filter(Boolean); if (m.length) rocks.push(new Team(q.name, m, { id: q.id, last: q.last, at: q.at, fresh: q.fresh, always: q.always, chat: q.chat || [] })); }
   };
-  hooks.times = () => { const now = Date.now(); rocks.forEach(r => { const a = r.at || now, s = (now - a) / 1000; r.when = s < 60 ? 'now' : new Date(a).toDateString() === new Date().toDateString() ? new Date(a).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : s < 6 * 86400 ? new Date(a).toLocaleDateString([], { weekday: 'short' }) : new Date(a).toLocaleDateString([], { day: 'numeric', month: 'short' }); }); rocks.sort((a, b) => (b.at || 0) - (a.at || 0)); };
+  hooks.times = () => { const now = Date.now(); rocks.forEach(r => { const a = r.at || now, s = (now - a) / 1000; r.when = s < 60 ? 'now' : new Date(a).toDateString() === new Date().toDateString() ? new Date(a).toLocaleTimeString(LOC(), { hour: 'numeric', minute: '2-digit' }) : s < 6 * 86400 ? new Date(a).toLocaleDateString(LOC(), { weekday: 'short' }) : new Date(a).toLocaleDateString(LOC(), { day: 'numeric', month: 'short' }); }); rocks.sort((a, b) => (b.at || 0) - (a.at || 0)); };
   const touch = r => { r.at = Date.now(); save(); }; hooks.saved = save; hooks.changed = r => { rocks.filter(t => t.team).forEach(t => { const i = t.m.findIndex(q => q.of === r); if (i >= 0) { const m = t.m.map(q => q.of); t.m = []; m.forEach(q => t.add(q)); } }); save(); };
 
   // ---- signing in
   const gate = $('#in').classList; let trying = 0;
   const hold = t => { $('#hold p').textContent = t; gate.add('hold'); }, signIn = async (how, email = '') => {
-    const n = ++trying; hold(how === 'email' ? 'Check your email.\nOpen the link on this phone.' : 'Finish in your browser.'); $('#hold p').style.whiteSpace = 'pre-line'; pebble.look = [.2, -.4]; $('#hold button').textContent = 'Cancel';
+    const n = ++trying; hold(how === 'email' ? T('Check your email.\nOpen the link on this phone.') : T('Finish in your browser.')); $('#hold p').style.whiteSpace = 'pre-line'; pebble.look = [.2, -.4]; $('#hold button').textContent = T('Cancel');
     try { me.user = await ask('sign_in', { how, email }); if (n !== trying) return; pebble.look = null; gate.remove('hold', 'mail'); welcome(); }
-    catch (e) { if (n !== trying || e === 'stopped') return; pebble.look = null; pebble.feel('confused'); hold(e === 'offline' ? "No wifi. Try again when it's back." : String(e)); $('#hold button').textContent = 'OK'; }
+    catch (e) { if (n !== trying || e === 'stopped') return; pebble.look = null; pebble.feel('confused'); hold(e === 'offline' ? T("No wifi. Try again when it's back.") : T(String(e))); $('#hold button').textContent = 'OK'; }
   };
   hooks.signIn = how => { if (how !== 'email') return signIn(how); gate.add('mail'); $('#addr').focus(); };
   $('#mail').onsubmit = e => { e.preventDefault(); const v = $('#addr').value.trim(); if (!/^\S+@\S+\.\S+$/.test(v)) { pebble.feel('confused'); return $('#addr').focus(); } $('#addr').blur(); signIn('email', v); };
   $('#hold button').onclick = () => { trying++; ask('never_mind'); gate.remove('hold', 'mail'); pebble.look = null; };
   const initial = () => { $('#me').textContent = (me.user?.name || me.user?.email || 'R')[0].toUpperCase(); };
-  const welcome = () => { initial(); const first = rocks[0] === pebble && !pebble.chat.length; if (first) { pebble.id ||= newId(); pebble.at = Date.now(); pebble.last = "Hey. I'm Pebble."; pebble.fresh = true; pebble.chat = [['day', Date.now()], ['his', "Hey. I'm Pebble. What are we making?", null, null, null, 0, null, 'happy']]; save(); } rocks[0] === pebble ? enter() : home(); };
+  const welcome = () => { initial(); const first = rocks[0] === pebble && !pebble.chat.length; if (first) { pebble.id ||= newId(); pebble.at = Date.now(); pebble.last = T("Hey. I'm Pebble."); pebble.fresh = true; pebble.chat = [['day', Date.now()], ['his', T("Hey. I'm Pebble. What are we making?"), null, null, null, 0, null, 'happy']]; save(); } rocks[0] === pebble ? enter() : home(); };
   const home = () => { gate.remove('on', 'up', 'ready'); list(true); go('home'); hero.hide = true; };
   const leaveAll = () => location.reload();
 
@@ -49,20 +49,20 @@ if (real) {
     const calm = () => { seeking(r); if (first) { first = false; if (['think', 'search', 'worried'].includes(face.actor.name)) face.actor.play('idle'); } }, on = a => {
       if (r.token !== token) return;
       if (a.heard && what.mine) { what.mine[1] = a.heard; r.last = a.heard; if (what.mine.d) { what.mine.d.replaceChildren(); words(what.mine.d, a.heard); } save(); }
-      else if (a.remember) { if (note(a.remember)) put(r, ['did', 'Remembered', null, 'memory']); }
-      else if (a.soul) { if (soulLine(q, a.soul)) put(r, ['did', (r.team || q !== r ? q.name : 'He') + ' added to his soul', null, 'soul']); }
+      else if (a.remember) { if (note(a.remember)) put(r, ['did', T('Remembered'), null, 'memory']); }
+      else if (a.soul) { if (soulLine(q, a.soul)) put(r, ['did', r.team || q !== r ? T('{0} added to his soul', q.name) : T('He added to his soul'), null, 'soul']); }
       else if (a.react) { calm(); const m = r.chat.findLast(m => m[0] === 'mine'); if (m && REACTS.includes(a.react)) { m[7] = a.react; reacted(r, m); if (!a.also) { out.push(''); face.feel(a.react); } touch(r); } }
       else if (a.reply) { calm(); reply(r, a.reply, null, by); out.push(bareText(a.reply)); touch(r); }
       else if (a.choose) { calm(); const f = moods(a.choose); r.last = bareText(a.choose); put(r, ['ask', r.last, (a.options || []).map(String).slice(0, 4), null, by || null]); if (!here(r)) r.fresh = true; f[0] ? face.feel(f[0]) : face.actor.play('nod'); out.push(r.last); }
       else if (a.bye) { if (guest?.r === q) bye(r, q); } else if (a.call) calls.push(a); else if (a.browse) trips.push(String(a.browse));
     };
     const w = { ...(what.wish || wish(r, q)), ...more }, tell = new shell.Channel(); let mute = false; tell.onmessage = a => { if (a.raw === undefined) return on(a); const did = MIND.acts(a.raw, w); mute = !did.length; did.forEach(on); };
-    try { await ask('turn', { id: line(r, q), wish: forMine(w, what), text: what.text || '', voice: what.voice || [], picture: what.picture || '', tell }); await wait(.03); if (mute && r.token === token) throw 'Your model said nothing I can use. Try another one in settings.'; }
+    try { await ask('turn', { id: line(r, q), wish: forMine(w, what), text: what.text || '', voice: what.voice || [], picture: what.picture || '', tell }); await wait(.03); if (mute && r.token === token) throw T('Your model said nothing I can use. Try another one in settings.'); }
     finally { if (list3) list3.look = null; if (r.token === token) { calm(); busy(r, false); } }
     if (r.token === token) for (const c of calls.slice(0, 2)) if (r.token) await called(r, q, c, (what.deep || 0) + 1);
     if (trips[0] && window.WebDoor && r.token === token) {
-      busy(r, true); let how = ''; try { const b = await browse(r, q, face, trips[0], ask); how = b.end; put(r, ['did', b.seen.length ? 'Looked at ' + b.seen.slice(0, 2).join(' and ') : 'Back from Rocky Browser', `The job was: ${trips[0]}\nWhat it says: ${b.end || 'nothing'}`]); }
-      catch (e) { if (e === 'stopped' || e === 'signed out' || r.token !== token) { if (r.token === token) busy(r, false); throw e; } put(r, ['did', 'Rocky Browser got stuck', `The job was: ${trips[0]}\nIt did not work: ${e}`]); }
+      busy(r, true); let how = ''; try { const b = await browse(r, q, face, trips[0], ask); how = b.end; put(r, ['did', b.seen.length ? T('Looked at {0}', b.seen.slice(0, 2).join(T(' and '))) : T('Back from Rocky Browser'), `The job was: ${trips[0]}\nWhat it says: ${b.end || 'nothing'}`]); }
+      catch (e) { if (e === 'stopped' || e === 'signed out' || r.token !== token) { if (r.token === token) busy(r, false); throw e; } put(r, ['did', T('Rocky Browser got stuck'), `The job was: ${trips[0]}\nIt did not work: ${e}`]); }
       if (r.token === token) out.push(await turn(r, q, { text: '(Rocky Browser is back. Its answer is the last thing above. Now tell them, the way you talk. They cannot see what it said.)' }, again > 1 ? { can: ['sounds'] } : undefined, again + 1));
     }
     return out.join('\n');
@@ -83,8 +83,8 @@ if (real) {
     } catch (e) {
       if (e === 'stopped') { r.pending = null; return; } if (e === 'signed out') { ask('sign_out').finally(leaveAll); return; }
       if (e === 'offline') { if (here(r)) offline(r); return lookout(); }
-      const full = /^That is all for today/.test(String(e)); if (full) e = `That's all for today. Full again at ${hour(Math.ceil(Date.now() / 864e5) * 864e5)}. With your own key, in Settings, there is no limit.`;
-      (r.now || r).feel(full ? 'sleepy' : 'awkward'); const m = ['oops', String(e).slice(0, 160)]; if (here(r)) bubble(m); r.last = m[1];
+      const full = /^That is all for today/.test(String(e)); if (full) e = T("That's all for today. Full again at {0}. With your own key, in Settings, there is no limit.", hour(Math.ceil(Date.now() / 864e5) * 864e5));
+      (r.now || r).feel(full ? 'sleepy' : 'awkward'); const m = ['oops', T(String(e)).slice(0, 220)]; if (here(r)) bubble(m); r.last = m[1];
     }
   };
   hooks.hand = (r, q) => run(r, { text: `(They handed Rocky Browser to you. It is open on ${web.title ? web.title + ', ' : ''}${web.url}. Take it with browse right now and go on with the last job from there. The page is already open.)`, to: r.team ? q : undefined });
@@ -109,11 +109,11 @@ if (real) {
 
   // ---- a photo or a file, waiting above the message
   let held = null; hooks.holding = () => held;
-  const hold2 = f => { held = f; const s = $('#shot'); s.classList.toggle('on', !!f); s.replaceChildren(); $('#say').classList.toggle('can', !!f || !!$('#text').value.trim() || !!to); if (!f) return; if (f.small) { const i = new Image(); i.src = f.small; i.alt = ''; s.append(i); } else { const n = document.createElement('span'); n.textContent = f.name; s.append(n); } const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Take it away'); x.innerHTML = '<i><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></i>'; x.onclick = () => hold2(null); s.append(x); s.animate([{ opacity: 0, transform: 'scale(.8) translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ease }); hero.r.feel('curious'); $('#text').focus(); };
+  const hold2 = f => { held = f; const s = $('#shot'); s.classList.toggle('on', !!f); s.replaceChildren(); $('#say').classList.toggle('can', !!f || !!$('#text').value.trim() || !!to); if (!f) return; if (f.small) { const i = new Image(); i.src = f.small; i.alt = ''; s.append(i); } else { const n = document.createElement('span'); n.textContent = f.name; s.append(n); } const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', T('Take it away')); x.innerHTML = '<i><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></i>'; x.onclick = () => hold2(null); s.append(x); s.animate([{ opacity: 0, transform: 'scale(.8) translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ease }); hero.r.feel('curious'); $('#text').focus(); };
   const shrink = async (file, side, q) => { const b = await createImageBitmap(file), k = Math.min(1, side / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); };
   const grumble = t => bubble(['did', t]);
-  $('#pic').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const [big, small] = await Promise.all([shrink(f, 1280, .84), shrink(f, 460, .74)]); hold2({ big: big.split(',')[1], small }); } catch { grumble("I can't open that picture."); } };
-  $('#doc').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const t = await f.text(); if (t.includes('\0')) return grumble('I can only read text files for now.'); if (t.length > 60000) grumble('That one is long. I read the first part.'); hold2({ name: f.name, text: t.slice(0, 60000) }); };
+  $('#pic').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const [big, small] = await Promise.all([shrink(f, 1280, .84), shrink(f, 460, .74)]); hold2({ big: big.split(',')[1], small }); } catch { grumble(T("I can't open that picture.")); } };
+  $('#doc').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const t = await f.text(); if (t.includes('\0')) return grumble(T('I can only read text files for now.')); if (t.length > 60000) grumble(T('That one is long. I read the first part.')); hold2({ name: f.name, text: t.slice(0, 60000) }); };
 
   // ---- a voice note: 16 kHz, in small pieces
   let rec = null; const b64 = a => { let s = ''; const u = new Uint8Array(a); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
@@ -124,7 +124,7 @@ if (real) {
       const c = my.ctx = new AudioContext(), url = URL.createObjectURL(new Blob(['registerProcessor("ear",class extends AudioWorkletProcessor{process(i){if(i[0][0])this.port.postMessage(i[0][0].slice());return true}})'], { type: 'text/javascript' })); await c.audioWorklet.addModule(url); URL.revokeObjectURL(url);
       const n = new AudioWorkletNode(c, 'ear'); n.port.onmessage = e => { my.bits.push(e.data); let m = 0; for (const v of e.data) m = Math.max(m, Math.abs(v)); my.loud = m; }; c.createMediaStreamSource(my.stream).connect(n); n.connect(c.destination); my.rate = c.sampleRate;
       hear = clock; $('#mic').textContent = '0:00'; $('#say').classList.add('hear', 'can'); r.look = [.3, .3]; r.ears = true;
-    } catch { rec = null; my.stream?.getTracks().forEach(t => t.stop()); hush(); r.feel('confused'); grumble("I can't hear you. Let Rocks use the microphone."); }
+    } catch { rec = null; my.stream?.getTracks().forEach(t => t.stop()); hush(); r.feel('confused'); grumble(T("I can't hear you. Let Rocks use the microphone.")); }
   };
   const stopMic = keep => {
     const my = rec, r = hero.r; rec = null; if (!my) return; const len = since(hear ?? clock), long = hear === null ? 0 : clock - hear; hush(); r.look = null; my.stream?.getTracks().forEach(t => t.stop()); my.ctx?.close(); if (!keep) return; if (long < .5) return r.feel('hmm');
@@ -142,7 +142,7 @@ if (real) {
     const go2 = s => { if (!mine()) return; if (!speech.on) { speech.on = true; lit(m); } playBit(d, s); }, kept = tapes.get(m), v = voiceOf(r.of || r), end = () => { if (mine()) d.done = true; };
     if (kept?.v === v) { kept.t.forEach(go2); return end(); }
     const tape = [], tell = new shell.Channel(); tell.onmessage = a => { if (a.sound) { tape.push(a.sound); go2(a.sound); } if (a.end) tapes.set(m, { v, t: tape }); };
-    try { await ask('turn', { id: 'voice', wish: { read: true, rock: r.name, voice: v }, text: (m[7] ? `[${m[7]}] ` : '') + words2, voice: [], picture: '', tell }); await wait(.05); end(); } catch (e) { if (mine()) { hush2(); if (e !== 'stopped' && here(hero.r)) grumble(e === 'offline' ? 'No wifi, no voice.' : 'My voice is gone for a minute.'); } }
+    try { await ask('turn', { id: 'voice', wish: { read: true, rock: r.name, voice: v }, text: (m[7] ? `[${m[7]}] ` : '') + words2, voice: [], picture: '', tell }); await wait(.05); end(); } catch (e) { if (mine()) { hush2(); if (e !== 'stopped' && here(hero.r)) grumble(e === 'offline' ? T('No wifi, no voice.') : T('My voice is gone for a minute.')); } }
   };
   hooks.quiet = () => { const d = deck; deck = null; if (d) { d.c.close(); if (!d.done) ask('stop', { id: 'voice' }); } };
   hooks.tick = () => {
@@ -156,36 +156,36 @@ if (real) {
 
   // ---- you
   const X = '<svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>', you = () => {
-    $('#you h2 span').textContent = me.user?.name ? 'Hey, ' + me.user.name + '.' : 'Hey.'; $('#you h2 small').textContent = me.user?.email || ''; const k = $('#know'); k.hidden = !know.notes.length;
-    k.replaceChildren(...know.notes.slice().reverse().map(n => { const p = document.createElement('p'), t = document.createElement('span'), b = document.createElement('button'); t.textContent = n; b.innerHTML = X; b.setAttribute('aria-label', 'Forget this'); b.onclick = () => { know.notes = know.notes.filter(x => x !== n); save(); hero.r.feel('hmm'); you(); seat(); }; p.append(t, b); return p; }));
+    $('#you h2 span').textContent = me.user?.name ? T('Hey, {0}.', me.user.name) : T('Hey.'); $('#you h2 small').textContent = me.user?.email || ''; const k = $('#know'); k.hidden = !know.notes.length;
+    k.replaceChildren(...know.notes.slice().reverse().map(n => { const p = document.createElement('p'), t = document.createElement('span'), b = document.createElement('button'); t.textContent = n; b.innerHTML = X; b.setAttribute('aria-label', T('Forget this')); b.onclick = () => { know.notes = know.notes.filter(x => x !== n); save(); hero.r.feel('hmm'); you(); seat(); }; p.append(t, b); return p; }));
   };
   const grow = r => { const [x, y] = r.cv?.isConnected ? rowSpot(r) : [W() / 2, H() * .4]; hero.r = r; Object.assign(hero, { x, y, R: rowR(r), vx: 0, vy: 0, vR: 0, hide: false }); }, shrink2 = r => { list(); go('home'); if (rocks.includes(r)) { const [x, y] = rowSpot(r); Object.assign(hero, { tx: x, ty: y, tR: rowR(r) }); } else hero.tR = 0; after(.8, () => { if (screen === 'home') hero.hide = true; }); };
-  hooks.me = () => { const r = solo()[0]; grow(r); you(); go('you'); r.feel('happy'); }; $('#home2').onclick = () => shrink2(hero.r); $('#playnow').onclick = () => { offline(hero.r); body.classList.remove('nowifi'); $('#off h2').firstChild.data = 'Ready?'; $('#off h2 small').textContent = 'Tap to hop'; };
-  let sure = 0; $('#signout').onclick = e => { if (clock - sure > 4) { sure = clock; e.target.textContent = 'Really?'; hero.r.feel('worried'); return after(4, () => e.target.textContent = 'Sign out'); } save(); saveNow(); door2('forget').catch(() => {}); ask('sign_out').finally(leaveAll); };
-  const calmOff = offline; hooks.went = to => { if (to === 'off' && rocks.some(r => r.pending)) { $('#off h2').firstChild.data = 'No wifi.'; $('#off h2 small').textContent = "He's bored."; } if (to !== 'chat') { hush2(); if (rec) stopMic(false); } if (to !== 'home' && to !== 'in' && !history.state?.deep) history.pushState({ deep: 1 }, ''); };
-  $('#bye').onclick = e => { const r = hero.r; if (e.target.textContent !== 'Really?') { e.target.textContent = 'Really?'; return r.feel('cry'); } r.token = null; ask('stop', { id: r.id }); if (web.by?.q === r) web.by.stop(); rocks.splice(rocks.indexOf(r), 1); rocks.filter(t => t.team).forEach(t => { t.m = t.m.filter(m => m.of !== r); }); for (let i = rocks.length; i--;) if (rocks[i].team && !rocks[i].m.length) rocks.splice(i, 1); if (!solo().length) { const p = bare(new Rock('Pebble', '#ffffff', { id: newId() })); p.last = 'Just us now.'; p.at = Date.now(); rocks.push(p); } save(); hero.r = r; shrink2(r); };
+  hooks.me = () => { const r = solo()[0]; grow(r); you(); go('you'); r.feel('happy'); }; $('#home2').onclick = () => shrink2(hero.r); $('#playnow').onclick = () => { offline(hero.r); body.classList.remove('nowifi'); $('#off h2').firstChild.data = T('Ready?'); $('#off h2 small').textContent = T('Tap to hop'); };
+  let sure = 0; $('#signout').onclick = e => { if (clock - sure > 4) { sure = clock; e.target.textContent = T('Really?'); hero.r.feel('worried'); return after(4, () => e.target.textContent = T('Sign out')); } save(); saveNow(); door2('forget').catch(() => {}); ask('sign_out').finally(leaveAll); };
+  const calmOff = offline; hooks.went = to => { if (to === 'off' && rocks.some(r => r.pending)) { $('#off h2').firstChild.data = T('No wifi.'); $('#off h2 small').textContent = T("He's bored."); } if (to !== 'chat') { hush2(); if (rec) stopMic(false); } if (to !== 'home' && to !== 'in' && !history.state?.deep) history.pushState({ deep: 1 }, ''); };
+  $('#bye').onclick = e => { const r = hero.r; if (e.target.textContent !== T('Really?')) { e.target.textContent = T('Really?'); return r.feel('cry'); } r.token = null; ask('stop', { id: r.id }); if (web.by?.q === r) web.by.stop(); rocks.splice(rocks.indexOf(r), 1); rocks.filter(t => t.team).forEach(t => { t.m = t.m.filter(m => m.of !== r); }); for (let i = rocks.length; i--;) if (rocks[i].team && !rocks[i].m.length) rocks.splice(i, 1); if (!solo().length) { const p = bare(new Rock('Pebble', '#ffffff', { id: newId() })); p.last = T('Just us now.'); p.at = Date.now(); rocks.push(p); } save(); hero.r = r; shrink2(r); };
 
   // ---- a team chat: pick up to four
-  const crewUp = t => { let live = t; if (!t) { live = new Team('', [], {}); live.live = true; hero.r = live; Object.assign(hero, { x: W() / 2, y: H() * .35, R: 0, vx: 0, vy: 0, vR: 0, hide: false }); } live.live = true; $('#crewname').value = t?.name || ''; $('#gather').textContent = t ? 'Done' : 'Start';
+  const crewUp = t => { let live = t; if (!t) { live = new Team('', [], {}); live.live = true; hero.r = live; Object.assign(hero, { x: W() / 2, y: H() * .35, R: 0, vx: 0, vy: 0, vR: 0, hide: false }); } live.live = true; $('#crewname').value = t?.name || ''; $('#gather').textContent = t ? T('Done') : T('Start');
     const press = () => { all('#join button').forEach(b => b.setAttribute('aria-pressed', live.m.some(m => m.of === b.r))); $('#gather').disabled = live.m.length < 2; };
     $('#join').replaceChildren(...solo().map(r => { const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('span'); b.type = 'button'; n.textContent = r.name; b.append(c, n); b.r = r; r.jc = c; b.onclick = () => { const i = live.m.findIndex(m => m.of === r); if (i >= 0) live.m.splice(i, 1); else if (live.m.length < 4) { live.add(r); live.m.at(-1).actor.play('nod'); } else live.actor.play('no'); press(); }; return b; })); press(); go('team'); };
   $('#crewup').onclick = () => { $('#name').blur(); crewUp(); }; hooks.team = t => crewUp(t); $('#crewname').onfocus = () => type(true); $('#crewname').onblur = () => type(false);
   const quitCrew = () => { const t = hero.r; $('#crewname').blur(); if (rocks.includes(t)) { talk(t); go('chat'); save(); } else shrink2(t); }; $('#alone').onclick = () => { if (rocks.includes(hero.r) && hero.r.m.length < 2) return hero.r.actor.play('no'); quitCrew(); };
-  $('#team form').onsubmit = e => { e.preventDefault(); const t = hero.r; if (t.m.length < 2) return; t.name = $('#crewname').value.trim() || t.m.map(m => m.name.split(' ')[0]).join(', ').slice(0, 40); if (rocks.includes(t)) return quitCrew(); Object.assign(t, { id: newId(), chat: [['day', Date.now()]], last: 'We are here.' }); rocks.unshift(t); touch(t); $('#crewname').blur(); talk(t); go('chat'); t.actor.play('nod'); after(.8, () => { put(t, ['did', t.m.map(m => m.name).join(', ') + ' rolled in']); }); };
+  $('#team form').onsubmit = e => { e.preventDefault(); const t = hero.r; if (t.m.length < 2) return; t.name = $('#crewname').value.trim() || t.m.map(m => m.name.split(' ')[0]).join(', ').slice(0, 40); if (rocks.includes(t)) return quitCrew(); Object.assign(t, { id: newId(), chat: [['day', Date.now()]], last: T('We are here.') }); rocks.unshift(t); touch(t); $('#crewname').blur(); talk(t); go('chat'); t.actor.play('nod'); after(.8, () => { put(t, ['did', t.m.map(m => m.name).join(', ') + ' rolled in']); }); };
   const oldTick = hooks.tick; hooks.tick = dt => { oldTick(dt); if (screen === 'team') all('#join button').forEach(b => { const r = b.r; r.step(dt); r.paint(r.jc, 70, 62, 35 + nudge(r) * .6, 33, (r.wide ? 15 : 19) * lerp(1, r.scale, .6)); }); };
 
   // ---- the vault. The phone keeps it and opens it (Vault.kt). The page only gets what it shows
   let ticket = 0; const asked2 = new Map(); window.VaultSays = (id, ok, what) => { const f = asked2.get(id); asked2.delete(id); f?.[ok ? 0 : 1](what); };
   const vault = (what, data = {}) => new Promise((f, no) => { if (!window.VaultDoor) return no('no lock'); asked2.set(++ticket, [f, no]); VaultDoor.ask(ticket, what, JSON.stringify(data)); });
-  const WHY = { 'no lock': 'Set a screen lock on your phone first.', broken: "I can't open it on this phone.", locked: 'It locked itself. Open it again.' }, V = $('#vault small'), calmV = V.textContent, tell2 = (t, mood) => { V.textContent = t || calmV; if (mood) hero.r.feel(mood); };
+  const WHY = { 'no lock': T('Set a screen lock on your phone first.'), broken: T("I can't open it on this phone."), locked: T('It locked itself. Open it again.') }, V = $('#vault small'), calmV = V.textContent, tell2 = (t, mood) => { V.textContent = t || calmV; if (mood) hero.r.feel(mood); };
   const safe = L => { const box = $('#safe'); box.hidden = !L.length; box.replaceChildren(...L.map(x => {
     const p = document.createElement('p'), one = document.createElement('button'), b = document.createElement('b'), s = document.createElement('small'), i = document.createElement('span'), code = document.createElement('code'), copy = document.createElement('button'), drop2 = document.createElement('button');
-    [one, copy, drop2].forEach(q => q.type = 'button'); one.className = 'one'; i.className = 'in'; b.textContent = x.site; s.textContent = x.user; copy.textContent = 'Copy'; drop2.textContent = 'Delete'; one.append(b, s); i.append(code, copy, drop2); p.append(one, i);
-    const shut3 = () => { p.classList.remove('on'); code.textContent = ''; drop2.textContent = 'Delete'; seat(); };
+    [one, copy, drop2].forEach(q => q.type = 'button'); one.className = 'one'; i.className = 'in'; b.textContent = x.site; s.textContent = x.user; copy.textContent = T('Copy'); drop2.textContent = T('Delete'); one.append(b, s); i.append(code, copy, drop2); p.append(one, i);
+    const shut3 = () => { p.classList.remove('on'); code.textContent = ''; drop2.textContent = T('Delete'); seat(); };
     one.onclick = async () => { if (p.classList.contains('on')) return shut3(); all('#safe p.on').forEach(q => q.firstChild.click()); try { code.textContent = await vault('show', { id: x.id }); p.classList.add('on'); hero.r.actor.play('away'); seat(); after(20, shut3); } catch (e) { out2(e); } };
-    copy.onclick = async () => { try { await vault('copy', { id: x.id }); copy.textContent = 'Copied'; after(1.4, () => copy.textContent = 'Copy'); } catch (e) { out2(e); } };
-    drop2.onclick = async () => { if (drop2.textContent !== 'Really?') return drop2.textContent = 'Really?'; try { safe(await vault('drop', { id: x.id })); hero.r.actor.play('nod'); } catch (e) { out2(e); } }; return p; })); seat(); };
-  const adding = on => { $('#lock').hidden = !on; $('#safe').hidden = on || !$('#safe').children.length; $('#vadd').textContent = on ? 'Save it' : 'Add a login'; all('#lock input').forEach(i => i.value = ''); ready2(); if (!on) all('#lock input').forEach(i => i.blur()); seat(); }, ready2 = () => $('#vadd').disabled = !$('#lock').hidden && !($('#vsite').value.trim() && $('#vpass').value);
+    copy.onclick = async () => { try { await vault('copy', { id: x.id }); copy.textContent = T('Copied'); after(1.4, () => copy.textContent = T('Copy')); } catch (e) { out2(e); } };
+    drop2.onclick = async () => { if (drop2.textContent !== T('Really?')) return drop2.textContent = T('Really?'); try { safe(await vault('drop', { id: x.id })); hero.r.actor.play('nod'); } catch (e) { out2(e); } }; return p; })); seat(); };
+  const adding = on => { $('#lock').hidden = !on; $('#safe').hidden = on || !$('#safe').children.length; $('#vadd').textContent = on ? T('Save it') : T('Add a login'); all('#lock input').forEach(i => i.value = ''); ready2(); if (!on) all('#lock input').forEach(i => i.blur()); seat(); }, ready2 = () => $('#vadd').disabled = !$('#lock').hidden && !($('#vsite').value.trim() && $('#vpass').value);
   const leaveVault = () => { vault('lock').catch(() => {}); $('#safe').replaceChildren(); adding(false); tell2(); if (hero.r.actor.name === 'away') hero.r.actor.play('idle'); you(); go('you'); }, out2 = e => { if (screen === 'vault') leaveVault(); $('#you h2 small').textContent = WHY[e] || me.user?.email || ''; if (WHY[e]) hero.r.feel('sorry'); };
   $('#tovault').onclick = async () => { try { const L = await vault('unlock'); adding(false); safe(L); tell2(); go('vault'); hero.r.feel('proud'); } catch (e) { out2(e); } };
   $('#unvault').onclick = () => $('#lock').hidden ? leaveVault() : adding(false);
@@ -195,36 +195,36 @@ if (real) {
 
   // ---- settings: how much is left today, who does the thinking, and with whose key. One question per page. A key goes in, and never comes back out
   let at = 'top', mine3 = null, found = null, used = null; const NAME = { 'openrouter.ai': 'OpenRouter', 'api.openai.com': 'OpenAI', 'api.anthropic.com': 'Anthropic', 'generativelanguage.googleapis.com': 'Google', 'api.x.ai': 'xAI', 'api.groq.com': 'Groq' }, GOOGLE = 'https://generativelanguage.googleapis.com/v1beta/openai', whose2 = u => NAME[hostOf(u)] || hostOf(u) || 'them';
-  const say3 = (t, mood) => { $('#setsay').textContent = t; if (mood) hero.r.feel(mood); seat(); }, hour = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const say3 = (t, mood) => { $('#setsay').textContent = t; if (mood) hero.r.feel(mood); seat(); }, hour = t => new Date(t).toLocaleTimeString(LOC(), { hour: 'numeric', minute: '2-digit' });
   // The bar. What your own key pays for never counts
   const bar = () => {
-    const chat = own.on !== 'rocks', all2 = chat && own.google, n = used ? used.limit - used.used : null, b = $('#left'), t = $('#tube'); b.classList.toggle('words', all2); b.textContent = all2 ? 'No limit' : n ?? ''; t.left = all2 ? 1 : used ? clamp(n / used.limit) : t.left ?? 1; t.setAttribute('aria-valuemax', used?.limit || 1); t.setAttribute('aria-valuenow', all2 ? used?.limit || 1 : n ?? 0);
-    $('#lefts').textContent = all2 ? 'It all runs on your own.' : n === null ? 'Counting' : chat ? 'for voice and browser today' : n === 1 ? 'message left today' : 'messages left today'; $('#again').textContent = [!all2 && used && `Full again at ${hour(used.again)}.`, !all2 && (chat ? 'Chatting has no limit.' : own.google ? 'Voice and browser have no limit.' : '')].filter(Boolean).join(' ');
+    const chat = own.on !== 'rocks', all2 = chat && own.google, n = used ? used.limit - used.used : null, b = $('#left'), t = $('#tube'); b.classList.toggle('words', all2); b.textContent = all2 ? T('No limit') : n ?? ''; t.left = all2 ? 1 : used ? clamp(n / used.limit) : t.left ?? 1; t.setAttribute('aria-valuemax', used?.limit || 1); t.setAttribute('aria-valuenow', all2 ? used?.limit || 1 : n ?? 0);
+    $('#lefts').textContent = all2 ? T('It all runs on your own.') : n === null ? T('Counting') : chat ? T('for voice and browser today') : n === 1 ? T('message left today') : T('messages left today'); $('#again').textContent = [!all2 && used && T('Full again at {0}.', hour(used.again)), !all2 && (chat ? T('Chatting has no limit.') : own.google ? T('Voice and browser have no limit.') : '')].filter(Boolean).join(' ');
     if (screen === 'set' && at === 'top') { seat(); if (n === 0 && !all2) hero.r.feel('sleepy'); }
   };
-  const count2 = () => ask('usage').then(u => { if (u?.limit) { used = u; bar(); } }).catch(() => { if (!used) { $('#lefts').textContent = 'No wifi, so I can\'t count.'; } });
+  const count2 = () => ask('usage').then(u => { if (u?.limit) { used = u; bar(); } }).catch(() => { if (!used) { $('#lefts').textContent = T("No wifi, so I can't count."); } });
   const wasTick = hooks.tick; hooks.tick = dt => { wasTick(dt); if (screen === 'set' && at === 'top') { const t = $('#tube'), x = Math.round((hero.x - t.getBoundingClientRect().left + app.getBoundingClientRect().left + 28) * 2) / 2; if (t.x !== x) { t.x = x; t.firstChild.style.width = clamp(x, 56, t.clientWidth) + 'px'; } } };
 
   const models = () => { const v = $('#omodel').value.trim().toLowerCase(), hit = (found?.models || []).filter(m => m.toLowerCase().includes(v)).slice(0, 60); $('#models').hidden = !hit.length; $('#models').replaceChildren(...hit.map(m => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option'); b.textContent = m; b.setAttribute('aria-selected', own.url === found.url && own.model === m); b.onclick = () => keep2({ on: mine3, url: found.url, model: m, key: $('#okey').value.trim() }); return b; })); seat(); };
   const ready3 = () => { $('#keepset').disabled = !(at === 'key' ? $('#okey').value.trim() || (own.on === 'key' && own.key) : at === 'computer' ? $('#ourl').value.trim() : $('#ogoogle').value.trim()); };
   const PAGE = {
-    top: () => ['Settings', '', '', own.on === 'rocks' ? 'Your chats are saved on this device. To answer, your Rocks send them to OpenRouter and Meta.' : own.on === 'key' ? 'Your chats go straight from this device to whoever your key is from.' : 'Your chats go straight to your computer and nowhere else.'],
-    think: () => ['Thinking', 'Who does it?', '', ''],
-    key: () => ['Your key', 'From OpenRouter, OpenAI, Anthropic, Google and more.', own.on === 'key' && own.key && !$('#okey').value ? 'Change the model' : 'Next', 'Your key stays on this device. Chatting with it never counts.'],
-    computer: () => ['Your computer', 'With Ollama or LM Studio, on the same wifi.', 'Find it', 'Your chats go there and nowhere else. It never counts.'],
-    models: () => ['Pick a model', mine3 === 'computer' ? 'On your computer' : 'From ' + whose2(found.url), '', ''],
-    voice: () => ['Voice', "Google's Gemini talks, listens and drives Rocky Browser.", own.google ? 'Save the new key' : 'Save', 'With your own Google key it never counts. Google may learn from what you say.'],
+    top: () => [T('Settings'), '', '', own.on === 'rocks' ? T('Your chats are saved on this device. To answer, your Rocks send them to OpenRouter and Meta.') : own.on === 'key' ? T('Your chats go straight from this device to whoever your key is from.') : T('Your chats go straight to your computer and nowhere else.')],
+    think: () => [T('Thinking'), T('Who does it?'), '', ''],
+    key: () => [T('Your key'), T('From OpenRouter, OpenAI, Anthropic, Google and more.'), own.on === 'key' && own.key && !$('#okey').value ? T('Change the model') : T('Next'), T('Your key stays on this device. Chatting with it never counts.')],
+    computer: () => [T('Your computer'), T('With Ollama or LM Studio, on the same wifi.'), T('Find it'), T('Your chats go there and nowhere else. It never counts.')],
+    models: () => [T('Pick a model'), mine3 === 'computer' ? T('On your computer') : T('From {0}', whose2(found.url)), '', ''],
+    voice: () => [T('Voice'), T("Google's Gemini talks, listens and drives Rocky Browser."), own.google ? T('Save the new key') : T('Save'), T('With your own Google key it never counts. Google may learn from what you say.')],
   };
   const turnTo = to => {
     at = to; $('#set').dataset.at = to; const [name, say, white, hint] = PAGE[to](); $('#setname').textContent = name; $('#setsay').textContent = say; $('#keepset').textContent = white; $('#keepset').hidden = !white; $('#where3').textContent = hint; $('#where3').hidden = !hint; all('#set [data-in]').forEach(d => d.hidden = d.dataset.in !== to); $('#ourvoice').hidden = to !== 'voice' || !own.google;
-    all('#set input').forEach(i => i.blur()); $('#okey').placeholder = own.on === 'key' && own.key ? 'Your key is saved' : 'Paste it here'; $('#ogoogle').placeholder = own.google ? 'Your key is saved' : 'Your Google key'; $('#ourl').placeholder = to === 'key' ? 'Its address, https://' : 'Its address, like 192.168.1.20';
-    if (to === 'top') { $('#tothink em').textContent = own.on === 'rocks' ? 'Rocks' : own.model.split('/').pop(); $('#tovoice em').textContent = own.google ? 'My key' : 'Rocks'; bar(); }
-    if (to === 'think') all('#who2 button').forEach(b => { const k = b.dataset.on, on = own.on === k; b.setAttribute('aria-checked', on); b.querySelector('small').textContent = on && k !== 'rocks' ? own.model : { rocks: used ? `Free, ${used.limit} messages a day` : 'Free', key: 'You pay, no limit', computer: 'Free and private, no limit' }[k]; });
+    all('#set input').forEach(i => i.blur()); $('#okey').placeholder = own.on === 'key' && own.key ? T('Your key is saved') : T('Paste it here'); $('#ogoogle').placeholder = own.google ? T('Your key is saved') : T('Your Google key'); $('#ourl').placeholder = to === 'key' ? T('Its address, https://') : T('Its address, like 192.168.1.20');
+    if (to === 'top') { $('#tothink em').textContent = own.on === 'rocks' ? 'Rocks' : own.model.split('/').pop(); $('#tovoice em').textContent = own.google ? T('My key') : 'Rocks'; bar(); }
+    if (to === 'think') all('#who2 button').forEach(b => { const k = b.dataset.on, on = own.on === k; b.setAttribute('aria-checked', on); b.querySelector('small').textContent = on && k !== 'rocks' ? own.model : { rocks: used ? T('Free, {0} messages a day', used.limit) : T('Free'), key: T('You pay, no limit'), computer: T('Free and private, no limit') }[k]; });
     if (to === 'models') { $('#omodel').value = ''; $('#seek2').hidden = found.models.length < 8; models(); }
     const f = $('#set form'); f.classList.remove('new'); void f.offsetWidth; f.classList.add('new'); if (['search', 'away'].includes(hero.r.actor.name)) hero.r.actor.play('idle'); ready3(); seat();
   };
   const clean3 = () => { all('#set input').forEach(i => i.value = ''); found = null; mine3 = null; };
-  const keep2 = async what => { try { own = await ask('choose', { own: what }); clean3(); turnTo('top'); hero.r.feel('nod'); } catch (e) { say3(String(e), 'confused'); } };
+  const keep2 = async what => { try { own = await ask('choose', { own: what }); clean3(); turnTo('top'); hero.r.feel('nod'); } catch (e) { say3(T(String(e)), 'confused'); } };
   $('#toset').onclick = async () => { try { own = await ask('mine') || own; } catch {} clean3(); go('set'); turnTo('top'); count2(); };
   $('#unset').onclick = () => { if (at === 'top') { you(); return go('you'); } if (at === 'models') return turnTo(mine3); if (at === 'think' || at === 'voice') { clean3(); return turnTo('top'); } clean3(); turnTo('think'); };
   $('#tothink').onclick = () => turnTo('think'); $('#tovoice').onclick = () => turnTo('voice'); $('#ourvoice').onclick = () => keep2({ google: '' });
@@ -232,11 +232,20 @@ if (real) {
   all('#okey,#ourl,#ogoogle').forEach(i => { i.oninput = () => { if (at === 'key') $('#keepset').textContent = PAGE.key()[2]; ready3(); }; i.onfocus = () => { type(true); hero.r.actor.play(i.type === 'password' ? 'away' : 'idle'); }; i.onblur = () => { type(false); if (hero.r.actor.name === 'away') hero.r.actor.play('idle'); }; });
   $('#omodel').oninput = models; $('#omodel').onfocus = () => type(true); $('#omodel').onblur = () => type(false);
   $('#set form').onsubmit = async e => {
-    e.preventDefault(); const b = $('#keepset'); if (b.hidden || b.disabled) return; const page = at, key = $('#okey').value.trim(), google = $('#ogoogle').value.trim(), url = $('#ourl').value.trim(), was = b.textContent; b.disabled = true; b.textContent = 'Looking'; all('#set input').forEach(i => i.blur()); hero.r.actor.play('search');
+    e.preventDefault(); const b = $('#keepset'); if (b.hidden || b.disabled) return; const page = at, key = $('#okey').value.trim(), google = $('#ogoogle').value.trim(), url = $('#ourl').value.trim(), was = b.textContent; b.disabled = true; b.textContent = T('Looking'); all('#set input').forEach(i => i.blur()); hero.r.actor.play('search');
     try {
       const back = await ask('find', page === 'voice' ? { at: GOOGLE, key: google } : { at: url || (page === 'key' && !key ? own.url : ''), key }); if (at !== page || screen !== 'set') return;
       if (page === 'voice') return keep2({ google }); found = back; if (found.models.length === 1) return keep2({ on: mine3, url: found.url, model: found.models[0], key }); turnTo('models'); hero.r.feel('happy');
-    } catch (e) { if (at !== page || screen !== 'set') return; hero.r.actor.play('idle'); if (page === 'key' && /address/.test(String(e))) $('#where4').hidden = false; b.textContent = was; ready3(); say3(e === 'offline' ? 'No wifi, or nobody at that address.' : String(e), 'confused'); }
+    } catch (e) { if (at !== page || screen !== 'set') return; hero.r.actor.play('idle'); if (page === 'key' && /address/.test(String(e))) $('#where4').hidden = false; b.textContent = was; ready3(); say3(e === 'offline' ? T('No wifi, or nobody at that address.') : T(String(e)), 'confused'); }
+  };
+
+  // ---- New Year. Everybody gets a party hat and a bow, and it stays in the wardrobe. After the party they put it away by themselves, unless you dressed them
+  const party = (d = new Date()) => d.getMonth() === 11 && d.getDate() === 31 ? d.getFullYear() + 1 : d.getMonth() === 0 && d.getDate() < 3 ? d.getFullYear() : 0;
+  const newYear = () => {
+    const y = party(); if (!y) { let any = false; solo().forEach(r => { if (r.lent !== undefined) { r.gear.hat = !!r.lent; r.gear.cap = undefined; r.lent = undefined; any = true; } }); if (any) save(); return; }
+    if (won.includes(y) || !solo().length) return; won.push(y);
+    solo().forEach((r, i) => { r.lent = !!r.gear.hat && !r.gear.cap; after(.7 + i * .16, () => { r.gear.hat = true; r.gear.cap = 'party'; r.since.hat = 0; r.feel('party'); }); });
+    const r = solo()[0], m = T('Happy New Year! We all got a hat. And you get double messages until January 2.'); r.chat.push(['day', Date.now()], ['his', m, null, null, null, 0, null, 'party']); r.last = m; r.at = Date.now(); r.fresh = true; save();
   };
 
   // ---- the back button and the edges of the screen. The Android side calls these
@@ -247,7 +256,7 @@ if (real) {
 
   ask('mine').then(o => { if (o) own = o; }).catch(() => {});
   ask('start').then(({ me: user, all }) => {
-    me.user = user; if (all?.rocks?.length) { know.notes = all.notes || []; web.lately = all.web || []; unpack(all); }
+    me.user = user; if (all?.rocks?.length) { know.notes = all.notes || []; web.lately = all.web || []; won.push(...(all.won || [])); unpack(all); }
     rocks.forEach(r => r.id ||= newId()); initial(); if (user && rocks[0]?.at) { $('#app').animate([{ opacity: 0 }, { opacity: 1 }], 200); return home(); } if (user) { pebble.at = 0; } go('in'); intro(); if (user) after(7.1, welcome);
   });
   App.live = { me, wish, pack, save: saveNow };

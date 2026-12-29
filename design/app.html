@@ -78,7 +78,7 @@ input::placeholder{color:#6d6d78;opacity:1}
 .panel{background:var(--up);border-radius:32px;width:100%;padding:14px 12px;display:grid;justify-items:center;--back:var(--up)}
 #wear{grid-template-columns:repeat(4,1fr);gap:4px;padding:8px}
 #wear button{height:auto;width:100%;padding:8px 0 11px;border-radius:25px;display:grid;justify-items:center;font-size:13px;color:var(--dim)}
-#wear canvas{width:70px;height:66px}
+#wear canvas{width:70px;height:66px}#wear.five{grid-template-columns:repeat(5,1fr);gap:2px;padding:8px 5px}#wear.five canvas{width:58px;height:55px}#wear.five button{font-size:12px}
 #wear [aria-pressed=true]{background:#3d3d45;color:#fff}
 #page .form{gap:12px;bottom:calc(var(--bot) + 22px)}#page .big{margin-bottom:-4px}body:not(.mock).typing #page .panel,body:not(.mock).typing #bye{display:none}
 #tone{grid-template-columns:auto 1fr auto;align-items:center;padding:8px 8px 8px 8px;justify-items:start;gap:10px}#hum{background:#3d3d45;display:flex;align-items:center;gap:9px;padding:0 17px 0 13px}#hum svg{width:20px;height:20px}
@@ -233,6 +233,7 @@ b.mid{font-weight:500}#flee{background:#ffffff1c}svg.flip{transform:rotate(180de
 <script>/*MODELS*/</script><script>/*NAMES*/</script><script>/*ENGINE*/</script>
 <script>
 {
+/*WORDS*/
 const $ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)], app = $('#app'), body = document.body;
 const mock = location.hash === '#mock', shell = mock ? null : window.__TAURI__?.core || window.FAKE, real = !!shell, still = matchMedia('(prefers-reduced-motion:reduce)').matches; body.classList.toggle('mock', mock);
 const DYES = { White: '#f4f4f4', Red: '#ff5f57', Orange: '#ff9a3c', Yellow: '#ffd23c', Green: '#5fd068', Teal: '#2fc4b2', Blue: '#3d5bff', Purple: '#7b61ff', Pink: '#ff7eb6', Brown: '#9a6236', Black: '#4b4b57' };
@@ -256,7 +257,7 @@ class Rock {
     if (d.brush && gap(d.brush.Paint, d.brush.Handle) < 75) d.brush.Handle = '#f4f4f4';
     if (d.laptop && gap(d.laptop.Laptop, d.laptop.Logo) < 75) d.laptop.Logo = light(d.laptop.Laptop) > .5 ? '#262626' : '#f4f4f4';
     for (const k in GEAR) if (g[k] && !this.gear?.[k]) this.since[k] = this.gear ? 0 : 9;
-    this.gear = { shape: 'round', logo: 'wink', shine: true, ...g, pop: {}, time: this.gear?.time || 0 };
+    this.gear = { shape: 'round', logo: 'wink', shine: true, ...g, pop: {}, time: this.gear?.time || 0, cap: this.gear?.cap }; if (this.gear.cap) this.gear.hat = true;
   }
   feel(mood) { if (ANIMS[mood]?.once) this.actor.play(mood); }
   get wide() { return this.gear.laptop || this.gear.brush; }
@@ -275,7 +276,7 @@ class Rock {
   }
   /** How he looks, to about a quarter of a pixel. When that is the same as last time, nobody has to draw him again: that is most of the time, and it keeps a long list fast. */
   key(p, gear, k) {
-    const q = v => Math.round(v * k * 4), t = gear.time || 0; let s = hex(this.tint) + q(1) + ',' + gear.shape + gear.shine + gear.shades + gear.logo; for (const i in REST) s += ',' + q(i === 'yaw' || i === 'orb' ? wrap(p[i]) : p[i]);
+    const q = v => Math.round(v * k * 4), t = gear.time || 0; let s = hex(this.tint) + q(1) + ',' + gear.shape + gear.shine + gear.shades + gear.logo + (gear.cap || ''); for (const i in REST) s += ',' + q(i === 'yaw' || i === 'orb' ? wrap(p[i]) : p[i]);
     for (const i in GEAR) if (gear[i]) s += i + q(gear.pop[i] ?? 1); if (gear.brush) s += '|' + q(.07 * Math.sin(t * 1.9) + .03 * Math.sin(t * 3.7)) + q(.05 * Math.cos(t * 1.4)); if (gear.laptop) s += '|' + q(.008 * Math.sin(t * 2.1)); return p.glass ? s + '|' + Math.floor(t * 8) % 4 : s;
   }
   /** Straight onto a bigger canvas, with his middle at x, y. */
@@ -305,7 +306,7 @@ const rocks = real ? [bare(new Rock('Pebble', '#ffffff', { at: 0 }))] : [
   new Rock('Bug Hunter', '#5fd068', { tag: 'Code', last: 'Fixing the build', when: '9:38', busy: true }),
   new Rock('Tiny Chef', '#ff9a3c', { soul: [["I'm here for food. Mostly pasta.", 'me', 0], ['Short answers. Recipes can be long.', 'me', 0], ['No mushroom jokes. It was funny once.', 'his', Date.now() - 864e5]], last: 'Rice, eggs, broccoli. Easy.', when: '9:12', at: 3.6 }),
   new Rock('Grumpy Cat', '#ff7eb6', { last: 'nah', when: '8:55', at: 6 }),
-  new Rock('Detective Bean', '#2fc4b2', { tag: 'Search', last: 'Found it. It was you.', when: 'Mon', at: 2.4 }),
+  new Rock('Detective Bean', '#2fc4b2', { tag: T('Search'), last: 'Found it. It was you.', when: 'Mon', at: 2.4 }),
   new Rock('Sunny', null, { last: 'Beach day. Take water.', when: 'Sun', at: 7.4 })
 ];
 const pebble = rocks[0], named = n => rocks.find(r => r.name === n);
@@ -418,14 +419,14 @@ const tick = '<svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/
 const plain = (el, text) => { const at = rocks.filter(r => !r.team && text.includes('@' + r.name))[0]; if (!at) return el.append(text); const k = text.indexOf('@' + at.name), u = document.createElement('u'); u.textContent = '@' + at.name; u.style.setProperty('--c', clear(at.body, '#26262b')); el.append(text.slice(0, k), u, text.slice(k + at.name.length + 1)); };
 const words = (el, text) => text.split(/```(?:[\w+#-]*\n)?/).forEach((t, i) => { if (i % 2) { const p = document.createElement('pre'); p.textContent = t.replace(/\n$/, ''); el.append(p); } else if (t.trim()) plain(el, i ? t.trim() : t.trimEnd()); });
 const TAG = /\[\[>{0,2}\s*(\w+)\s*\]\]/g, moods = t => [...t.matchAll(TAG)].map(m => m[1].toLowerCase()).filter(m => ANIMS[m]?.once), SOUNDS = 'sigh chuckle giggle gasp groan yawn gulp hum whisper pause'.split(' '), aloud = t => { const s = t.replace(TAG, (_, k) => SOUNDS.includes(k.toLowerCase()) ? `[${k.toLowerCase()}]` : '').replace(/ {2,}/g, ' ').trim(); return s === bareText(t) ? undefined : s; }, bareText = t => t.replace(TAG, '').replace(/ {2,}/g, ' ').trim();
-const spot = el => el.offsetTop - log.scrollTop, dayOf = t => { const d = new Date(t), n = new Date(), days = Math.round((new Date(n).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return (days < 1 ? 'Today' : days < 2 ? 'Yesterday' : days < 7 ? d.toLocaleDateString([], { weekday: 'long' }) : d.toLocaleDateString([], { day: 'numeric', month: 'long' })) + ' ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+const spot = el => el.offsetTop - log.scrollTop, dayOf = t => { const d = new Date(t), n = new Date(), days = Math.round((new Date(n).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return (days < 1 ? T('Today') : days < 2 ? T('Yesterday') : days < 7 ? d.toLocaleDateString([], { weekday: 'long' }) : d.toLocaleDateString([], { day: 'numeric', month: 'long' })) + ' ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
 const bubble = (m, quiet) => {
   const [who, text, opts, chosen, by, , pic] = m, old = [...log.children].filter(n => n !== crew).at(-1), was = old && spot(old);
   if (!quiet && who !== 'did' && who !== 'day') putActs(null);
   if (by && !(log.lastChild?.dataset?.by === by || (log.lastChild === acts.el && acts.d?.dataset.by === by))) { const l = document.createElement('div'); l.className = 'by'; l.textContent = by; l.style.color = clear(named(by)?.body || '#fff', '#17171a'); log.append(l); if (!quiet) l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400 }); }
   const d = document.createElement('div'); d.className = who === 'did' || who === 'day' ? 'did' : who === 'oops' ? 'did oops' : 'm ' + (who === 'ask' ? 'his ask' : who); d.msg = m; m.d = d;
   if (who === 'ask') { const p = document.createElement('p'), box = document.createElement('div'); p.textContent = text; d.append(p, box); opts.forEach((o, i) => { const b = document.createElement('button'), l = document.createElement('i'); b.type = 'button'; l.textContent = 'ABCD'[i]; b.append(l, o); b.dataset.o = o; b.onclick = () => choose(b, o); box.append(b); if (chosen) settle(b, o === chosen); }); }
-  else if (who === 'day') d.textContent = dayOf(text); else if (who === 'did') { d.textContent = text; if (chosen === 'soul' || chosen === 'memory') d.onclick = () => toSoul(chosen); } else if (who === 'oops') { d.append(text + ' '); const u = document.createElement('u'); u.textContent = 'Try again'; d.append(u); d.onclick = () => hooks.again?.(d); }
+  else if (who === 'day') d.textContent = dayOf(text); else if (who === 'did') { d.textContent = text; if (chosen === 'soul' || chosen === 'memory') d.onclick = () => toSoul(chosen); } else if (who === 'oops') { d.append(text + ' '); const u = document.createElement('u'); u.textContent = T('Try again'); d.append(u); d.onclick = () => hooks.again?.(d); }
   else { if (pic?.length > 9) { const i = new Image(); i.src = pic; i.alt = ''; d.append(i); } if (text) words(d, text); }
   if (by) d.dataset.by = by; log.append(d); stick(m); if (who === 'his') d.addEventListener('click', () => { if (!String(getSelection())) putActs(acts.d === d ? lastHis() : d); }); if (quiet) return d;
   if (who === 'his') putActs(d); log.scrollTop = 1e6; if (old?.isConnected) slideUp(was - spot(old));
@@ -433,7 +434,7 @@ const bubble = (m, quiet) => {
 };
 // ---- what he thinks of what you wrote: his own small face on the corner of your message
 const REACTS = Object.keys(MOODS).concat('nod', 'no'), reacted = (r, m, quiet) => {
-  const d = m.d, how = m[7]; if (!d || !REACTS.includes(how)) return; d.querySelector('.face')?.remove(); const cv = document.createElement('canvas'), who = r.team ? r.m[0] : r; cv.className = 'face'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'He reacted: ' + how); d.append(cv);
+  const d = m.d, how = m[7]; if (!d || !REACTS.includes(how)) return; d.querySelector('.face')?.remove(); const cv = document.createElement('canvas'), who = r.team ? r.m[0] : r; cv.className = 'face'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', T('He reacted: ') + how); d.append(cv);
   if (!who.tint) who.tint = rgbOf(who.body); const none = Object.fromEntries(Object.keys(GEAR).map(k => [k, false])); who.paint(cv, 34, 34, 17, 17, 14, { ...who.gear, ...none, pop: {} }, sample(how, ANIMS[how].dur * .42)); if (quiet) return;
   cv.animate([{ scale: 0 }, { scale: 1 }], { duration: 460, easing: 'cubic-bezier(.2,.8,.2,1)' }); if (hero.r === r) log.scrollTop = 1e6;
 };
@@ -446,10 +447,10 @@ const voicer = m => m[4] ? hero.r.m?.find(q => q.name === m[4]) || (guest?.r.nam
 const putActs = d => {
   const b4 = acts.d; if (b4 === d && acts.el?.isConnected) return; acts.el?.remove(); Object.assign(acts, { el: null, d }); if (b4?.isConnected) stick(b4.msg); if (!d) return; stick(d.msg);
   const m = d.msg, el = acts.el = document.createElement('div'); el.className = 'acts';
-  for (const [k, label, art] of [['up', 'Like', ART.up], ['down', 'Dislike', ART.down], ['copy', 'Copy', ART.copy + ART.tick], ['speak', 'Speak', ART.speak + ART.stop]]) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.setAttribute('aria-label', label); b.innerHTML = art; b.onclick = e => { e.stopPropagation(); act(k, m, b); }; el.append(b); }
+  for (const [k, label, art] of [['up', T('Like'), ART.up], ['down', T('Dislike'), ART.down], ['copy', T('Copy'), ART.copy + ART.tick], ['speak', T('Speak'), ART.speak + ART.stop]]) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.setAttribute('aria-label', label); b.innerHTML = art; b.onclick = e => { e.stopPropagation(); act(k, m, b); }; el.append(b); }
   d.after(el); lit(m); el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 160, fill: 'backwards' });
 };
-const lit = m => { if (acts.d !== m.d || !acts.el) return; const [u, d, , s] = acts.el.children; u.classList.toggle('hot', m[5] > 0); d.classList.toggle('hot', m[5] < 0); u.setAttribute('aria-pressed', m[5] > 0); d.setAttribute('aria-pressed', m[5] < 0); s.classList.toggle('swap', speech.m === m && speech.on); s.classList.toggle('load', speech.m === m && !speech.on); s.setAttribute('aria-label', speech.m === m ? 'Stop' : 'Speak'); };
+const lit = m => { if (acts.d !== m.d || !acts.el) return; const [u, d, , s] = acts.el.children; u.classList.toggle('hot', m[5] > 0); d.classList.toggle('hot', m[5] < 0); u.setAttribute('aria-pressed', m[5] > 0); d.setAttribute('aria-pressed', m[5] < 0); s.classList.toggle('swap', speech.m === m && speech.on); s.classList.toggle('load', speech.m === m && !speech.on); s.setAttribute('aria-label', speech.m === m ? T('Stop') : T('Speak')); };
 const act = (k, m, b) => {
   const r = voicer(m);
   if (k === 'copy') { const t = m[1]; (navigator.clipboard?.writeText(t) || Promise.reject()).catch(() => { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }); b.classList.add('swap'); return after(1.3, () => b.classList.remove('swap')); }
@@ -469,13 +470,13 @@ const reply = (r, text, act, by) => {
   const f = moods(text), t = bareText(text), m = ['his', t, null, null, by || null, 0, null, f[0] || null, aloud(text)], who = by ? r.m?.find(q => q.name === by) || (guest?.r.name === by ? guest.r : r) : r; r.chat.push(m); r.last = t; r.when = 'now';
   if (hero.r === r && screen === 'chat') { bubble(m); if (r.always || who.always || who.of?.always) speech.next.push([m, who]); } else r.fresh = true; if (f.length) f.slice(0, 3).forEach((k, i) => i ? after(i * 2.4, () => who.feel(k)) : who.feel(k)); else if (act) who.actor.play(act); hooks.said?.(r, m); return m;
 };
-const busy = (r, on) => { r.busy = on; if (!on) seeking(r); if (hero.r !== r) return; $('#say').classList.toggle('busy', on); $('#send').setAttribute('aria-label', on ? 'Stop' : 'Send'); };
+const busy = (r, on) => { r.busy = on; if (!on) seeking(r); if (hero.r !== r) return; $('#say').classList.toggle('busy', on); $('#send').setAttribute('aria-label', on ? T('Stop') : T('Send')); };
 let job = null;
 const work = (r, s, f, who = r) => { busy(r, true); r.look = null; r.now = who; who.look = null; who.actor.play('think'); job = after(s, () => { busy(r, false); who.actor.play('idle'); f(); }); };
 // one Rock calls another: he rolls in, they look at each other, he works, he answers, he rolls out
 const GAP = 48, come = (r, q, f) => {
   if (hero.r !== r || screen !== 'chat') return; const cv = document.createElement('canvas'); cv.id = 'guest'; $('#guest')?.remove(); seeks.before(cv); if (q.actor.name !== 'idle') q.actor = new Actor('idle'); q.busy = false; cv.style.marginLeft = r.gear.brush || q.gear.laptop ? '-24px' : '-40px'; q.look = [-.75, 0]; for (const k in GEAR) q.since[k] = -9;
-  guest = { r: q, cv, x: W() - 60, tx: 0, in: false }; $('#chat').classList.add('crew'); r.look = [.75, 0]; const n = ['did', q.name + ' rolled in']; r.chat.push(n); bubble(n); after(.85, () => { if (guest?.r === q) { for (const k in GEAR) q.since[k] = 0; guest.in = true; } }); after(1.5, () => { if (guest?.r === q) f(); });
+  guest = { r: q, cv, x: W() - 60, tx: 0, in: false }; $('#chat').classList.add('crew'); r.look = [.75, 0]; const n = ['did', T('{0} rolled in', q.name)]; r.chat.push(n); bubble(n); after(.85, () => { if (guest?.r === q) { for (const k in GEAR) q.since[k] = 0; guest.in = true; } }); after(1.5, () => { if (guest?.r === q) f(); });
 };
 const leave = r => { const g = guest; if (!g) return; g.r.look = [.6, 0]; after(.35, () => { g.in = false; g.tx = W() + 40; r.look = [.75, 0]; }); after(1.5, () => { if (guest === g) { guest = null; g.cv.remove(); $('#chat').classList.remove('crew'); } g.r.look = r.look = null; }); };
 /** Time to go, but never in the middle of a word. */
@@ -483,11 +484,11 @@ const bye = (r, g) => { const wait = () => { if (guest?.r !== g || guest.off) re
 const call = (r, q, text) => come(r, q, () => { r.look = [.75, .05]; work(r, 3, () => { reply(r, text, null, q.name); q.actor.play('nod'); q.look = null; after(1.5, () => bye(r, q)); }, q); r.look = [.75, .05]; });
 const PART = 120, drawn = r => r.chat.slice(r.skip).forEach(m => { bubble(m, true); if (m[0] === 'mine' && m[7]) reacted(r, m, true); });
 log.onscroll = () => { const r = hero.r; if (screen !== 'chat' || !r?.skip || log.scrollTop > 200) return; const h = log.scrollHeight, t = log.scrollTop, d = acts.d?.msg; r.skip = Math.max(0, r.skip - PART); log.replaceChildren(crew); acts.el = acts.d = null; drawn(r); putActs(d?.d || lastHis()); log.scrollTop = t + log.scrollHeight - h; };
-const talk = r => { hush2(); log.replaceChildren(crew); acts.el = acts.d = null; clearTo(); $('#who').textContent = r.name; $('#on').hidden = !!r.team; $('#text').placeholder = 'Ask ' + r.name; r.skip = Math.max(0, r.chat.length - PART); drawn(r); log.scrollTop = 1e6; putActs(lastHis()); busy(r, r.busy && (real || !r.team)); if (r.busy) seeking(r, r.seeks); after(.02, () => log.scrollTop = 1e6); };
+const talk = r => { hush2(); log.replaceChildren(crew); acts.el = acts.d = null; clearTo(); $('#who').textContent = r.name; $('#on').hidden = !!r.team; $('#text').placeholder = T('Ask {0}', r.name); r.skip = Math.max(0, r.chat.length - PART); drawn(r); log.scrollTop = 1e6; putActs(lastHis()); busy(r, r.busy && (real || !r.team)); if (r.busy) seeking(r, r.seeks); after(.02, () => log.scrollTop = 1e6); };
 const canned = ['Good idea. What should it look like?', 'Yep. Give me a bit more to go on?', "I'm a drawing for now, but I like it."]; let said = 0;
 $('#say').onsubmit = e => {
-  e.preventDefault(); shutPops(); hush2(); if (hooks.send) return hooks.send(); const r = hero.r, q = to; let t = $('#text').value.trim(); if (hear !== null && !r.busy) { t = 'Voice, ' + since(hear); hush(); } else if (q) t = '@' + q.name + ' ' + t;
-  if (r.busy) { drop(job); busy(r, false); r.now.actor.play('no'); if (guest) after(.9, () => leave(r)); after(.9, () => reply(r, 'Stopped.', null, r.team ? r.now.name : undefined)); return; }
+  e.preventDefault(); shutPops(); hush2(); if (hooks.send) return hooks.send(); const r = hero.r, q = to; let t = $('#text').value.trim(); if (hear !== null && !r.busy) { t = T('Voice, {0}', '') + since(hear); hush(); } else if (q) t = '@' + q.name + ' ' + t;
+  if (r.busy) { drop(job); busy(r, false); r.now.actor.play('no'); if (guest) after(.9, () => leave(r)); after(.9, () => reply(r, T('Stopped.'), null, r.team ? r.now.name : undefined)); return; }
   if (!t) return; $('#text').value = ''; clearTo(); $('#say').classList.remove('can'); r.chat.push(['mine', t]); bubble(['mine', t]); r.look = [.5, -.15]; r.last = t; const own = r.team && r.m.find(m => m.name === q?.name); if (q && !own) return after(.6, () => call(r, q, r.answer || 'On it. Give me a minute.')); if (r.team) { const m = own || r.m[said % 3]; return after(.55, () => work(r, 3.2, () => reply(r, r.answer || canned[said++ % 3], null, m.name), m)); } after(.55, () => work(r, 3.4, () => { reply(r, r.answer || canned[said++ % 3]); r.answer = null; }));
 };
 // pick somebody: type @ or press +
@@ -506,7 +507,7 @@ $('#text').onfocus = () => { type(true); hooks.warm?.(); for (let i = 1; i < 14;
 $('#who').onclick = () => { if (hero.r.team && !real) return hero.r.actor.play('nod'); if (hero.r.team) return hooks.team(hero.r); $('#text').blur(); fill(); go('page'); hero.r.actor.play('spin'); };
 
 // ---- colours, name and things, for Make a Rock and his page
-all('.hues').forEach(h => { h.innerHTML = Object.entries(DYES).map(([n, c]) => `<button type="button" data-h="${c}" aria-label="${n}"><i></i></button>`).join('') + '<button type="button" data-h="" aria-label="Pick for me"><i class="any"></i></button>'; });
+all('.hues').forEach(h => { h.innerHTML = Object.entries(DYES).map(([n, c]) => `<button type="button" data-h="${c}" aria-label="${T(n)}"><i></i></button>`).join('') + '<button type="button" data-h="" aria-label=T("Pick for me")><i class="any"></i></button>'; });
 all('.hues button').forEach(b => { if (b.dataset.h) b.firstChild.style.background = b.dataset.h; });
 const marks = () => all('.hues button').forEach(b => b.setAttribute('aria-pressed', !!hero.r && !!b.dataset.h && gap(b.dataset.h, hero.r.body) < 16));
 all('.hues button').forEach(b => b.onclick = () => { const r = hero.r, keep = r.gear, on = {}; r.colour = b.dataset.h || null; for (const k in GEAR) on[k] = keep[k]; r.read(); if (screen === 'page') for (const k in GEAR) { r.gear[k] = on[k]; r.since[k] = 9; } marks(); thumbs(); });
@@ -515,21 +516,22 @@ $('#undo').onclick = () => { $('#name').blur(); list(); go('home'); Object.assig
 let wait = null, swap = null, egg = null; const ours = v => /^dot\s*moon$/i.test(v.trim());
 $('#name').onfocus = () => type(true); $('#name').onblur = () => type(false);
 $('#name').oninput = e => { const r = hero.r, v = e.target.value; $('#keep').disabled = !v.trim(); r.look = [clamp(v.length / 24 - .3, -.4, .4), .42]; drop(r.lk); r.lk = after(.9, () => r.look = null); drop(wait); wait = after(.48, () => { r.name = v; if (r.actor.name !== 'spin') r.actor.play('spin'); drop(swap); swap = after(.8, () => { r.read(); marks(); seat(); }); if (ours(v)) egg = after(1.35, () => hero.r === r && screen === 'make' && r.actor.play('boss')); }); drop(egg); };
-$('#make form').onsubmit = e => { e.preventDefault(); const r = hero.r, v = $('#name').value.trim(); if (!v) return; if (r.name !== v) { r.name = v; r.read(); } drop(wait); r.look = null; $('#name').blur(); r.last = "Hey. I'm " + v + '.'; r.when = 'now'; r.chat = real ? [] : [['did', 'Today 9:41']]; rocks.unshift(r); talk(r); go('chat'); r.actor.play('nod'); if (hooks.born) return hooks.born(r); after(.8, () => { reply(r, r.last); after(.8, () => reply(r, 'What are we making?')); }); };
-const thumbs = () => { const r = hero.r; if (!$('#wear').children.length) { $('#wear').innerHTML = Object.entries(GEAR).map(([k, n]) => `<button type="button" data-w="${k}"><canvas></canvas>${k === 'brush' ? 'Brush' : n}</button>`).join(''); all('[data-w]').forEach(b => b.onclick = () => { const r = hero.r, k = b.dataset.w; r.gear[k] = !r.gear[k]; r.since[k] = 0; thumbs(); seat(); }); }
+$('#make form').onsubmit = e => { e.preventDefault(); const r = hero.r, v = $('#name').value.trim(); if (!v) return; if (r.name !== v) { r.name = v; r.read(); } drop(wait); r.look = null; $('#name').blur(); r.last = T("Hey. I'm {0}.", v); r.when = 'now'; r.chat = real ? [] : [['did', 'Today 9:41']]; rocks.unshift(r); talk(r); go('chat'); r.actor.play('nod'); if (hooks.born) return hooks.born(r); after(.8, () => { reply(r, r.last); after(.8, () => reply(r, T('What are we making?'))); }); };
+const won = [];      // costumes you got, by year
+const thumbs = () => { const r = hero.r, n = won.length ? 5 : 4; if ($('#wear').children.length !== n) { $('#wear').classList.toggle('five', n > 4); $('#wear').innerHTML = [...Object.entries(GEAR), ...(n > 4 ? [['party', 'New Year']] : [])].map(([k, n]) => `<button type="button" data-w="${k}"><canvas></canvas>${T(k === 'brush' ? 'Brush' : n)}</button>`).join(''); all('[data-w]').forEach(b => b.onclick = () => { const r = hero.r, w = b.dataset.w, k = w === 'party' ? 'hat' : w, cap = w === 'party' ? 'party' : undefined; if (k === 'hat') { r.gear.hat = !(r.gear.hat && r.gear.cap === cap); r.gear.cap = r.gear.hat ? cap : undefined; r.lent = undefined; } else r.gear[k] = !r.gear[k]; r.since[k] = 0; thumbs(); seat(); hooks.saved?.(); }); }
   const g = r.gear; if (g.glasses !== undefined) { g.dye.glasses ||= {}; g.dye.glasses.Frame = clear(g.dye.glasses.Frame || PARTS.glasses.Frame, r.body); }
-  all('[data-w]').forEach(b => { const k = b.dataset.w, t = r.tint; b.setAttribute('aria-pressed', !!g[k]); r.tint = rgbOf(r.body); r.paint(b.firstChild, 70, 66, 35 + (k === 'laptop' ? 7 : k === 'brush' ? -4 : 0), k === 'hat' ? 41 : 34, k === 'laptop' || k === 'brush' ? 19 : 22, { ...g, glasses: false, hat: false, laptop: false, brush: false, [k]: true, pop: {} }, { ...REST, yaw: k === 'brush' ? -.25 : 0 }); r.tint = t; }); };
+  all('[data-w]').forEach(b => { const k = b.dataset.w, t = r.tint; const cap = k === 'party' ? 'party' : undefined; b.setAttribute('aria-pressed', k === 'hat' || cap ? !!g.hat && g.cap === cap : !!g[k]); r.tint = rgbOf(r.body); r.paint(b.firstChild, 70, 66, 35 + (k === 'laptop' ? 7 : k === 'brush' ? -4 : 0), cap ? 43 : k === 'hat' ? 41 : 34, k === 'laptop' || k === 'brush' ? 19 : cap ? 20 : 22, { ...g, glasses: false, hat: !!cap, laptop: false, brush: false, [k]: true, cap, pop: {} }, { ...REST, yaw: k === 'brush' ? -.25 : 0 }); r.tint = t; }); };
 const know = { notes: real ? [] : ['Hates mushrooms', 'Has a sister called Ana', 'Cooks on Sundays'] }, note = m => { const t = String(m || '').trim().slice(0, 200); if (!t || know.notes.some(n => n.toLowerCase() === t.toLowerCase())) return false; know.notes.push(t); know.notes = know.notes.slice(-80); return t; };
 // a line of his soul: what it says, who wrote it (me or his), when
 const soulLine = (r, t) => { t = String(t || '').trim().slice(0, 160); const S = r.soul ||= []; if (!t || S.some(l => l[0].toLowerCase() === t.toLowerCase())) return false; if (S.length >= 14) { const i = S.findIndex(l => l[1] === 'his'); if (i < 0) return false; S.splice(i, 1); } S.push([t, 'his', Date.now()]); return t; };
 const ago = t => { const d = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 7 ? 'on ' + new Date(t).toLocaleDateString([], { weekday: 'long' }) : 'on ' + new Date(t).toLocaleDateString([], { day: 'numeric', month: 'long' }); };
-const cards = () => { const S = hero.r.soul || [], n = know.notes.length, at = Math.max(0, ...S.map(l => l[2] || 0)); $('#cards').hidden = !!hero.r.team; $('#tosoul small').textContent = !S.length ? 'Who should he be?' : at ? 'Changed ' + ago(at) : S.length + (S.length > 1 ? ' lines' : ' line'); $('#tomemory small').textContent = !n ? 'Nothing yet' : n + (n > 1 ? ' things' : ' thing') + ' about you'; };
+const cards = () => { const S = hero.r.soul || [], n = know.notes.length, at = Math.max(0, ...S.map(l => l[2] || 0)); $('#cards').hidden = !!hero.r.team; $('#tosoul small').textContent = !S.length ? T('Who should he be?') : at ? T('Changed {0}', ago(at)) : T(S.length > 1 ? '{0} lines' : '{0} line', S.length); $('#tomemory small').textContent = !n ? T('Nothing yet') : T(n > 1 ? '{0} things about you' : '{0} thing about you', n); };
 let mind = 'soul', mending = false;
 const sheet = () => {
-  const r = hero.r, soul = mind === 'soul', S = r.soul || [], last = S.at(-1), L = $('#lines'), E = $('#edit'); $('#soul h2').textContent = soul ? 'Soul' : 'Memory'; E.hidden = !mending; L.hidden = mending && soul; $('#mend').textContent = mending ? 'Save' : soul ? (S.length ? 'Edit' : 'Write something') : 'Add something'; $('#mend').disabled = false;
-  E.placeholder = soul ? 'What is he for?\nHow should he talk?\nOne thing per line.' : 'One thing about you'; $('#soul small').textContent = mending ? '' : soul ? (last?.[1] === 'his' ? `He added the last line ${ago(last[2])}.` : '') : 'All your Rocks know this.';
+  const r = hero.r, soul = mind === 'soul', S = r.soul || [], last = S.at(-1), L = $('#lines'), E = $('#edit'); $('#soul h2').textContent = soul ? T('Soul') : 'Memory'; E.hidden = !mending; L.hidden = mending && soul; $('#mend').textContent = mending ? T('Save') : soul ? (S.length ? T('Edit') : T('Write something')) : T('Add something'); $('#mend').disabled = false;
+  E.placeholder = soul ? T('What is he for?\nHow should he talk?\nOne thing per line.') : T('One thing about you'); $('#soul small').textContent = mending ? '' : soul ? (last?.[1] === 'his' ? T('He added the last line {0}.', ago(last[2])) : '') : T('All your Rocks know this.');
   const row = (t, how) => { const p = document.createElement('p'), s = document.createElement('span'); s.textContent = t; p.append(s); if (how) p.className = how; return p; };
-  L.replaceChildren(...(soul ? S.length ? S.map(l => row(l[0], l === last && l[1] === 'his' && 'new')) : [row('Empty. He writes here too.', 'none')] : know.notes.length ? know.notes.slice().reverse().map(n => { const p = row(n), b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Forget this'); b.innerHTML = '<svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>'; b.onclick = () => { know.notes = know.notes.filter(x => x !== n); hooks.saved?.(); r.feel('hmm'); sheet(); }; p.append(b); return p; }) : [row('Nothing yet.', 'none')])); seat();
+  L.replaceChildren(...(soul ? S.length ? S.map(l => row(l[0], l === last && l[1] === 'his' && 'new')) : [row(T('Empty. He writes here too.'), 'none')] : know.notes.length ? know.notes.slice().reverse().map(n => { const p = row(n), b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', T('Forget this')); b.innerHTML = '<svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>'; b.onclick = () => { know.notes = know.notes.filter(x => x !== n); hooks.saved?.(); r.feel('hmm'); sheet(); }; p.append(b); return p; }) : [row(T('Nothing yet.'), 'none')])); seat();
 };
 const toSoul = what => { mind = what; mending = false; $('#text').blur(); go('soul'); sheet(); hero.r.feel(what === 'soul' ? 'proud' : 'idea'); };
 $('#tosoul').onclick = () => toSoul('soul'); $('#tomemory').onclick = () => toSoul('memory');
@@ -540,10 +542,10 @@ $('#mend').onclick = () => {
 };
 $('#edit').onfocus = () => type(true); $('#edit').onblur = () => type(false); $('#edit').oninput = e => { const r = hero.r; r.look = [clamp(e.target.value.length % 60 / 60 - .25, -.25, .3), .42]; drop(r.lk); r.lk = after(.9, () => r.look = null); };
 $('#unsoul').onclick = () => { $('#edit').blur(); if (mending) { mending = false; return sheet(); } fill(); go('page'); };
-const fill = () => { $('#rename').value = hero.r.name; cards(); marks(); thumbs(); tone(); $('#bye').hidden = !real; $('#bye').textContent = 'Say goodbye'; seat(); };
+const fill = () => { $('#rename').value = hero.r.name; cards(); marks(); thumbs(); tone(); $('#bye').hidden = !real; $('#bye').textContent = T('Say goodbye'); seat(); };
 const VOICES = ['Puck', 'Kore', 'Charon', 'Leda', 'Fenrir', 'Aoede', 'Orus', 'Zephyr', 'Iapetus', 'Sulafat'], voiceOf = r => r.voice ||= VOICES[[...r.name].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7) % VOICES.length];
 const tone = () => { $('#hum b').textContent = voiceOf(hero.r); $('#always').setAttribute('aria-checked', !!hero.r.always); };
-$('#hum').onclick = () => { const r = hero.r; r.voice = VOICES[(VOICES.indexOf(voiceOf(r)) + 1) % VOICES.length]; tone(); speakUp(['his', `Hey. I'm ${r.name}.`, , , , , , 'happy'], r); }; $('#always').onclick = () => { const r = hero.r; r.always = !r.always; tone(); r.actor.play(r.always ? 'nod' : 'no'); };
+$('#hum').onclick = () => { const r = hero.r; r.voice = VOICES[(VOICES.indexOf(voiceOf(r)) + 1) % VOICES.length]; tone(); speakUp(['his', T("Hey. I'm {0}.", r.name), , , , , , 'happy'], r); }; $('#always').onclick = () => { const r = hero.r; r.always = !r.always; tone(); r.actor.play(r.always ? 'nod' : 'no'); };
 $('#rename').onfocus = () => type(true); $('#rename').onblur = () => type(false); $('#rename').oninput = e => { const r = hero.r, v = e.target.value.trim(); if (ours(v) && !ours(r.name)) r.actor.play('boss'); r.name = v || r.name; };
 const shut = e => { e?.preventDefault(); const r = hero.r; $('#rename').blur(); talk(r); go('chat'); r.actor.play('done'); hooks.changed?.(r); }; $('#page form').onsubmit = shut; $('#shut').onclick = shut;
 
@@ -557,15 +559,15 @@ let sprites = null;
 const ground = () => Math.round(H() * .64), GR = 34, rnd = (n, k) => { const v = Math.sin(n * k) * 43758.5453; return v - Math.floor(v); };
 const start = () => {
   sprites ||= [['hat', { hat: { Hat: '#ff5f57', Band: '#ffffff' } }, 88], ['laptop', { laptop: { Laptop: '#7b61ff', Logo: '#ffffff' } }, 78], ['brush', { brush: { Paint: '#ff4f8b', Handle: '#ffd23c' } }, 32], ['hat', { hat: { Hat: '#3d5bff', Band: '#ffd23c' } }, 88]].map(([k, d, w]) => { const s = sprite(k, d); return { ...s, dw: w, dh: w * s.h / s.w }; });
-  Object.assign(game, { on: true, dead: false, x: 0, v: 225, y: 0, vy: 0, turn: 0, things: [], next: 470, born: clock }); $('#off').classList.add('play', 'run'); $('#score small').textContent = game.best ? 'Best ' + game.best : ''; hero.r.actor.play('idle'); hero.r.look = [.3, 0];
+  Object.assign(game, { on: true, dead: false, x: 0, v: 225, y: 0, vy: 0, turn: 0, things: [], next: 470, born: clock }); $('#off').classList.add('play', 'run'); $('#score small').textContent = game.best ? T('Best {0}', game.best) : ''; hero.r.actor.play('idle'); hero.r.look = [.3, 0];
 };
 const hop = () => { if (game.on && !game.dead && game.y <= .5) game.vy = 640; };
-const crash = () => { game.dead = true; const s = Math.floor(game.x / 50), top = s > game.best; if (top) { game.best = s; try { localStorage.setItem('best', s); } catch {} } $('#score small').textContent = top ? 'New best' : 'Best ' + game.best; hero.r.look = null; hero.r.actor.play('no'); after(1.3, () => { $('#off').classList.remove('run'); $('#roll').textContent = game.online ? 'Back to chat' : 'Again'; if (game.online) hero.r.actor.play('nod'); }); };
+const crash = () => { game.dead = true; const s = Math.floor(game.x / 50), top = s > game.best; if (top) { game.best = s; try { localStorage.setItem('best', s); } catch {} } $('#score small').textContent = top ? T('New best') : T('Best {0}', game.best); hero.r.look = null; hero.r.actor.play('no'); after(1.3, () => { $('#off').classList.remove('run'); $('#roll').textContent = game.online ? T('Back to chat') : T('Again'); if (game.online) hero.r.actor.play('nod'); }); };
 $('#flee').onclick = e => { e.stopPropagation(); game.on = false; $('#off').classList.remove('play', 'run'); talk(hero.r); go('chat'); };
 $('#roll').onclick = e => { e.stopPropagation(); if (game.online) { game.on = false; $('#off').classList.remove('play', 'run'); talk(hero.r); return go('chat'); } start(); };
 $('#off').onpointerdown = e => { if (!e.target.closest('button')) hop(); }; addEventListener('keydown', e => { if (screen === 'off' && (e.key === ' ' || e.key === 'ArrowUp') && document.activeElement.id !== 'roll') { e.preventDefault(); hop(); } });
-const offline = r => { hero.r = r; hero.hide = false; Object.assign(game, { on: false, online: false, x: 0, things: [] }); $('#roll').textContent = 'Play'; $('#off').classList.remove('play', 'run'); go('off'); const bored = () => { if (screen !== 'off' || game.on) return; r.look = [-.5, -.2]; after(1.1, () => r.look = [.5, .1]); after(2.1, () => r.look = [.1, .5]); after(3.2, () => r.look = null); after(7, bored); }; after(.6, bored); };
-const online = () => { game.online = true; body.classList.remove('nowifi'); if (!game.on || game.dead) { $('#roll').textContent = 'Back to chat'; $('#off h2').firstChild.data = "Wifi's back."; $('#off h2 small').textContent = ''; hero.r.actor.play('nod'); } };
+const offline = r => { hero.r = r; hero.hide = false; Object.assign(game, { on: false, online: false, x: 0, things: [] }); $('#roll').textContent = T('Play'); $('#off').classList.remove('play', 'run'); go('off'); const bored = () => { if (screen !== 'off' || game.on) return; r.look = [-.5, -.2]; after(1.1, () => r.look = [.5, .1]); after(2.1, () => r.look = [.1, .5]); after(3.2, () => r.look = null); after(7, bored); }; after(.6, bored); };
+const online = () => { game.online = true; body.classList.remove('nowifi'); if (!game.on || game.dead) { $('#roll').textContent = T('Back to chat'); $('#off h2').firstChild.data = T("Wifi's back."); $('#off h2 small').textContent = ''; hero.r.actor.play('nod'); } };
 const play = dt => {
   const cv = $('#field'), w = W(), h = H(), r = Math.min(devicePixelRatio || 1, 3), c = cv.getContext('2d'); if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
   c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, w, h); const g = ground(), px = w * .26;

@@ -14,15 +14,15 @@ const webHead = () => { const b = $('#hub').getBoundingClientRect(), a = app.get
 /** Everything around the website, for who is driving right now. */
 const webBar = () => {
   const { by, need, held } = web, his = !!by && !held && !need, w = $('#web').classList; past = !by && !!web.url && web.last; w.toggle('site', !!web.url || !!by); w.toggle('bare', !web.url); w.toggle('lent', !!by || !!past); w.toggle('load', web.loading && !by);
-  const say = need ? need.text : held ? `Your turn. ${by.q.name} waits.` : web.doing; $('#webtext').textContent = by ? say : ''; const yes = $('#webyes'), no = $('#webno'), i = $('#webat');
-  yes.hidden = !by && !past; yes.disabled = !!past?.going; yes.textContent = past ? (past.going ? `${past.q.name} is coming` : `Hand it to ${past.q.name}`) : need?.sure ? 'Yes' : need || held ? 'Give back' : 'Take over'; no.setAttribute('aria-label', need ? 'No' : by ? 'Stop him' : 'Close'); i.hidden = !!by; if (document.activeElement !== i) i.value = hostOf(web.url);
+  const say = need ? need.text : held ? T('Your turn. {0} waits.', by.q.name) : web.doing; $('#webtext').textContent = by ? say : ''; const yes = $('#webyes'), no = $('#webno'), i = $('#webat');
+  yes.hidden = !by && !past; yes.disabled = !!past?.going; yes.textContent = past ? (past.going ? T('{0} is coming', past.q.name) : T('Hand it to {0}', past.q.name)) : need?.sure ? T('Yes') : need || held ? T('Give back') : T('Take over'); no.setAttribute('aria-label', need ? T('No') : by ? T('Stop him') : T('Close')); i.hidden = !!by; if (document.activeElement !== i) i.value = hostOf(web.url);
   door2('hold', { on: his || !!need?.sure }).catch(() => {});
-  $('#rocky b').textContent = by ? (need ? `${by.q.name} needs you` : by.q.name + (hostOf(web.url) ? ' is on ' + hostOf(web.url) : ' is on it')) : 'Rocky Browser'; $('#rocky').classList.toggle('busy', !!by); $('#rocky').style.setProperty('--c', by ? by.q.body : '#fff'); $('#rocky').style.setProperty('--e', by ? eyeOn(by.q.body) : '#17171a');
+  $('#rocky b').textContent = by ? (need ? T('{0} needs you', by.q.name) : by.q.name + (hostOf(web.url) ? ' is on ' + hostOf(web.url) : ' is on it')) : 'Rocky Browser'; $('#rocky').classList.toggle('busy', !!by); $('#rocky').style.setProperty('--c', by ? by.q.body : '#fff'); $('#rocky').style.setProperty('--e', by ? eyeOn(by.q.body) : '#17171a');
   if (screen === 'web') { seat(); seatWeb(); }
 };
 window.WebTells = (what, v) => {
   if (what === 'start') { web.loading = true; web.url = v; } else if (what === 'done') { web.loading = false; web.title ||= hostOf(v); lately(); } else if (what === 'url') { if (v !== 'about:blank') web.url = v; } else if (what === 'title') web.title = v;
-  else if (what === 'part') return void $('#hub').style.setProperty('--part', web.loading ? Number(v) / 100 : 0); else if (what === 'gone') { web.url = ''; web.loading = false; } else if (what === 'file') { if (!web.by) $('#webat').value = 'No downloads yet'; return; }
+  else if (what === 'part') return void $('#hub').style.setProperty('--part', web.loading ? Number(v) / 100 : 0); else if (what === 'gone') { web.url = ''; web.loading = false; } else if (what === 'file') { if (!web.by) $('#webat').value = T('No downloads yet'); return; }
   webBar();
 };
 const lately = () => { const h = hostOf(web.url); if (!h || h === 'duckduckgo.com' || web.by) return; web.lately = [{ host: h, name: web.title.slice(0, 60) || h, url: new URL(web.url).origin }, ...web.lately.filter(x => x.host !== h)].slice(0, 6); hooks.saved?.(); };
@@ -53,33 +53,33 @@ const RISK = /\b(buy|pay|purchase|place (your |my )?order|order (now|and pay)|ch
 let webLine = Promise.resolve();
 /** Something only you can say or do. You can answer here or in the chat. */
 const askYou = (text, sure) => new Promise(f => {
-  const { r, q } = web.by, m = ['ask', text, sure ? ['Yes', 'No', 'Show me'] : ['Open Rocky Browser', 'Skip it'], null, r.team ? q.name : null];
-  const need = web.need = { text, sure, m, r, end(ok) { if (web.need !== need) return; web.need = null; m[3] ||= sure ? (ok ? 'Yes' : 'No') : ok ? 'Open Rocky Browser' : 'Skip it'; hooks.saved?.(); webBar(); f(ok); } };
+  const { r, q } = web.by, m = ['ask', text, sure ? [T('Yes'), T('No'), T('Show me')] : [T('Open Rocky Browser'), T('Skip it')], null, r.team ? q.name : null];
+  const need = web.need = { text, sure, m, r, end(ok) { if (web.need !== need) return; web.need = null; m[3] ||= sure ? (ok ? T('Yes') : T('No')) : ok ? T('Open Rocky Browser') : T('Skip it'); hooks.saved?.(); webBar(); f(ok); } };
   r.last = text; hooks.put(r, m); if (screen !== 'chat' || hero.r !== r) r.fresh = true; q.feel('worried'); webBar();
 });
 /** What you chose in the chat. True when it was about the browser. */
-const toldWeb = (r, o) => { const n = web.need; if (!n || n.r !== r || r.chat.findLast(m => m[0] === 'ask') !== n.m) return false; if (o === 'Show me' || o === 'Open Rocky Browser') { n.m[3] = null; after(.3, () => { toWeb(web.by.q, { x: hero.x, y: hero.y, R: hero.R }); }); } else n.end(o === 'Yes'); return true; };
+const toldWeb = (r, o) => { const n = web.need; if (!n || n.r !== r || r.chat.findLast(m => m[0] === 'ask') !== n.m) return false; if (o === T('Show me') || o === T('Open Rocky Browser')) { n.m[3] = null; after(.3, () => { toWeb(web.by.q, { x: hero.x, y: hero.y, R: hero.R }); }); } else n.end(o === T('Yes')); return true; };
 const settled = async () => { await zz(.45); for (let i = 0; i < 60 && web.loading; i++) await zz(.15); await zz(.35); };
 const pageNow = async () => { if (!web.url) return 'An empty tab.'; for (let i = 0; i < 4; i++) { try { return (await inPage('look')).text; } catch { await zz(.6); } } return `Address: ${web.url}\nThe page did not load.`; };
 const move = async (what, a, seen) => {
   const { q } = web.by, doing = t => { web.doing = t; hooks.seek(web.by.r, t); webBar(); };
   if (web.held) { await web.held.p; } if (web.touched) { web.touched = false; await settled(); return 'The person used the browser for a moment and gave it back. Your move was not made. Look at the page again.'; }
-  if (what === 'go') { const u = addressOf(String(a.address || '')); if (closedDoor(u)) return 'You may not open that address.'; const word = u.startsWith('https://duckduckgo.com/?q='); doing(word ? `Looking for ${String(a.address).slice(0, 50)}` : 'Going to ' + hostOf(u)); await visit(u); await settled(); if (!word) seen.add(hostOf(web.url)); return ''; }
-  if (what === 'back') { doing('Going back'); const ok = await door2('back'); await settled(); return ok ? '' : 'There is no page before this one.'; }
-  if (what === 'ask') { doing('Needs you'); const ok = await askYou(String(a.why || 'I need you for a second.').slice(0, 160)); web.touched = false; await settled(); return ok ? 'The person did something and gave the browser back.' : 'The person does not want to do that. Finish without it, or call done.'; }
-  if (what === 'scroll') { doing('Reading ' + hostOf(web.url)); const b = await inPage('scroll', a); await zz(.6); return b.no || ''; }
+  if (what === 'go') { const u = addressOf(String(a.address || '')); if (closedDoor(u)) return 'You may not open that address.'; const word = u.startsWith('https://duckduckgo.com/?q='); doing(word ? T('Looking for {0}', String(a.address).slice(0, 50)) : T('Going to {0}', hostOf(u))); await visit(u); await settled(); if (!word) seen.add(hostOf(web.url)); return ''; }
+  if (what === 'back') { doing(T('Going back')); const ok = await door2('back'); await settled(); return ok ? '' : 'There is no page before this one.'; }
+  if (what === 'ask') { doing(T('Needs you')); const ok = await askYou(String(a.why || T('I need you for a second.')).slice(0, 160)); web.touched = false; await settled(); return ok ? 'The person did something and gave the browser back.' : 'The person does not want to do that. Finish without it, or call done.'; }
+  if (what === 'scroll') { doing(T('Reading {0}', hostOf(web.url))); const b = await inPage('scroll', a); await zz(.6); return b.no || ''; }
   const it = await inPage('what', a); if (it.no) return it.no; const word = String(it.word || '').slice(0, 40);
   // The rule is not only in his head. It is here.
   const risky = what === 'tap' ? !it.go && !it.search && (RISK.test(it.word) || (it.send && it.post)) : !!a.enter && !it.search && it.post; if (it.yours && what === 'tap') return 'That field belongs to the person. Use ask.';
-  if (risky && !await askYou(what === 'tap' ? `Tap “${word || 'the button'}” on ${hostOf(web.url)}?` : `Send “${String(a.text).slice(0, 80)}” on ${hostOf(web.url)}?`, true)) return 'The person said no to that. Do not try it again.';
+  if (risky && !await askYou(what === 'tap' ? T('Tap “{0}” on {1}?', word || T('the button'), hostOf(web.url)) : T('Send “{0}” on {1}?', String(a.text).slice(0, 80), hostOf(web.url)), true)) return 'The person said no to that. Do not try it again.';
   if (web.touched) { web.touched = false; await settled(); return 'The person used the browser for a moment. Your move was not made. Look at the page again.'; }
-  doing(what === 'tap' ? (word ? `Tapping “${word}”` : 'Tapping') : `Writing “${String(a.text || '').slice(0, 40)}”`); q.look = null; const b = await inPage(what, a); await settled(); if (hostOf(web.url)) seen.add(hostOf(web.url)); return b.no || '';
+  doing(what === 'tap' ? (word ? T('Tapping “{0}”', word) : T('Tapping')) : T('Writing “{0}”', String(a.text || '').slice(0, 40))); q.look = null; const b = await inPage(what, a); await settled(); if (hostOf(web.url)) seen.add(hostOf(web.url)); return b.no || '';
 };
 /** One job. Gives back what the hands found. */
 const browse = (r, q, face, job2, ask) => webLine = webLine.catch(() => {}).then(async () => {
   let off = false; const seen = new Set(), tell = new shell.Channel(), by = web.by = { r, q, face, stop() { off = true; web.need?.end(false); web.held?.f(); ask('stop', { id: 'web' }); } }; let end = '';
-  Object.assign(web, { need: null, held: null, touched: false, doing: 'On it' }); webBar(); if (face.actor.name !== 'search') face.actor.play('search'); hooks.seek(r, 'Rocky Browser');
-  tell.onmessage = async a => { if (a.done !== undefined) { end = a.done; return; } if (!a.hand || off) return; if (!['search', 'worried'].includes(face.actor.name)) face.actor.play('search'); let how = ''; try { how = await move(a.hand, a.args || {}, seen); } catch { how = 'That did not work.'; } if (off || web.by !== by) return; const page = await pageNow(); if (!off) ask('did', { id: 'web', call: a.id, how: (how ? how + '\n\n' : '') + page }).catch(() => {}); };
+  Object.assign(web, { need: null, held: null, touched: false, doing: T('On it') }); webBar(); if (face.actor.name !== 'search') face.actor.play('search'); hooks.seek(r, 'Rocky Browser');
+  tell.onmessage = async a => { if (a.done !== undefined) { end = a.done; return; } if (!a.hand || off) return; if (!['search', 'worried'].includes(face.actor.name)) face.actor.play('search'); let how = ''; try { how = await move(a.hand, a.args || {}, seen); } catch { how = T('That did not work.'); } if (off || web.by !== by) return; const page = await pageNow(); if (!off) ask('did', { id: 'web', call: a.id, how: (how ? how + '\n\n' : '') + page }).catch(() => {}); };
   try { await ask('hands', { id: 'web', wish: { hands: true, now: new Date().toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }) }, job: job2, page: await pageNow(), tell }); await zz(.05); return { end, seen: [...seen].filter(h => h !== 'duckduckgo.com') }; }
   finally { if (web.by === by) { web.last = web.url && !off ? { r, q } : null; web.need?.end(false); Object.assign(web, { by: null, need: null, held: null, doing: '' }); hooks.seek(r); webBar(); } }
 });
