@@ -9,14 +9,14 @@ const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } 
 const addressOf = t => { t = t.trim(); if (/^https?:\/\//i.test(t)) return t.replace(/^http:/i, 'https:'); if (!/\s/.test(t) && /^[\w-]+(\.[\w-]+)+([/?#:].*)?$/.test(t)) return 'https://' + t; return 'https://duckduckgo.com/?q=' + encodeURIComponent(t); };
 const closedDoor = u => /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[)|\.(local|localhost|internal|lan)$/i.test(hostOf(u)) || !hostOf(u).includes('.');       // your own network is nobody's business
 
-const seatWeb = () => { const on = screen === 'web' && !!web.url, b = $('#site').getBoundingClientRect(); door2('place', on ? { on, x: b.left, y: b.top, w: b.width, h: b.height, r: 26 } : { on: false }).catch(() => {}); };
+const seatWeb = () => { $('#web').style.setProperty('--barh', ($('#webbar').offsetHeight || 52) + 'px'); const on = screen === 'web' && !!web.url, b = $('#site').getBoundingClientRect(); door2('place', on ? { on, x: b.left, y: b.top, w: b.width, h: b.height, r: 26 } : { on: false }).catch(() => {}); };
 const webHead = () => { const b = $('#hub').getBoundingClientRect(), a = app.getBoundingClientRect(); return [b.left - a.left + 27, b.top - a.top + b.height / 2]; };
 /** Everything around the website, for who is driving right now. */
 const webBar = () => {
-  const { by, need, held } = web, his = !!by && !held && !need, w = $('#web').classList; w.toggle('site', !!web.url); w.toggle('his', !!by); w.toggle('load', web.loading && !by);
+  const { by, need, held } = web, his = !!by && !held && !need, w = $('#web').classList; w.toggle('site', !!web.url); w.toggle('lent', !!by); w.toggle('load', web.loading && !by);
   const say = need ? need.text : held ? 'Your turn. He waits.' : web.doing; $('#webtext').textContent = by ? say : ''; const yes = $('#webyes'), no = $('#webno'), i = $('#webat');
   yes.hidden = !by; yes.textContent = need ? (need.sure ? 'Yes' : 'Done') : held ? 'Give back' : 'Take over'; no.setAttribute('aria-label', need ? 'No' : by ? 'Stop him' : 'Close'); i.hidden = !!by; if (document.activeElement !== i) i.value = hostOf(web.url);
-  $('#site').textContent = web.url ? '' : ''; door2('hold', { on: his || !!need?.sure }).catch(() => {});
+  door2('hold', { on: his || !!need?.sure }).catch(() => {});
   $('#rocky b').textContent = by ? (need ? `${by.q.name} needs you` : by.q.name + (hostOf(web.url) ? ' is on ' + hostOf(web.url) : ' is on it')) : 'Rocky Browser'; $('#rocky').classList.toggle('busy', !!by); $('#rocky').style.setProperty('--c', by ? by.q.body : '#fff'); $('#rocky').style.setProperty('--e', by ? eyeOn(by.q.body) : '#17171a');
   if (screen === 'web') { seat(); seatWeb(); }
 };
@@ -81,6 +81,6 @@ const browse = (r, q, face, job2, ask) => webLine = webLine.catch(() => {}).then
   try { await ask('hands', { id: 'web', wish: { hands: true, now: new Date().toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }) }, job: job2, page: await pageNow(), tell }); await zz(.05); return { end, seen: [...seen].filter(h => h !== 'duckduckgo.com') }; }
   finally { if (web.by === by) { web.need?.end(false); Object.assign(web, { by: null, need: null, held: null, doing: '' }); hooks.seek(r); webBar(); } }
 });
-hooks.seated = () => { if (screen === 'web') requestAnimationFrame(seatWeb); };
+let webShown = false; hooks.seated = () => { if (screen === 'web') { webShown = true; requestAnimationFrame(seatWeb); } else if (webShown) { webShown = false; seatWeb(); } };   // gone the moment you leave, or it would lie on top of the chat
 if (!real) { web.lately = [{ host: 'moonwalk.dev', url: 'https://moonwalk.dev' }, { host: 'wikipedia.org', url: 'https://wikipedia.org' }]; }
 $('#rocky').hidden = !WEB; webBar();
