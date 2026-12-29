@@ -4,7 +4,7 @@ here = pathlib.Path(__file__).parent; UP = 1.08  # Pebble is a small guy, so his
 # file, when, how loud (dB), from second, to second, pitch, where (-1 left, 1 right)
 CUES = [
  ('bot1', .3, -3, 0, 5, 1, 0), ('bot2', 2.95, -5, 0, 4, 1, .5), ('bot3', 4.85, -4, 0, 2.3, 1, -.5), *[('bot1', 5.3 + i * .23, -9 - i * .5, 0, .85, 1 + (i % 3 - 1) * .07, (-.7, .7, -.3, .4)[i % 4]) for i in range(5)],
- ('nah', 6.95, 3, 0, 1, UP, -.1), ('hi', 8.25, 2, 0, 2, UP, 0), ('name', 10.0, 2, 0, 2.7, UP, 0, 1.08), ('bug', 12.1, 2, .14, 2, 1.04, 0), ('eggs', 13.55, 2, 0, .68, 1.12, 0), ('no', 14.3, 3, 0, 1, 1, 0), ('purple', 14.98, 2, .1, 2.64, 1.1, 0, 1.6),
+ ('nah', 6.95, 3, 0, 1, UP, -.1), ('hi', 8.25, 2, 0, 2, UP, 0), ('name', 10.0, 2, 0, 2.7, UP, 0, 1.08), ('bug', 12.1, 2, .14, 2, 1.04, 0), ('eggs', 13.55, 2, 0, .68, 1.12, 0), ('no', 14.33, 3, .28, 1.15, 1, 0), ('purple', 14.98, 2, .1, 2.64, 1.1, 0, 1.6),
  ('feel', 17.85, 2, 0, 3.1, UP, 0), ('chef', 23.45, 2, 0, 1.7, UP, -.3), ('dinner', 25.6, 2, 0, 3, 1.12, .3), ('like', 28.14 - .3, 2, 0, 2.64, UP, 0), ('like', 30.42, 2, 2.68, 3.62, UP, 0), ('like', 31.36, 2, 4.6, 5.3, UP, 0), ('wifi', 32.28, 2, 0, 2.4, UP, -.2), ('end', 40.75, 2, 0, 2.2, UP, 0),
  *[('chime', t, -13, 0, 1.5, p, x) for t, p, x in [(.05, 1, 0), (2.9, 1.06, .5), (4.8, .94, -.5), (5.25, 1.12, 0), (5.5, 1, .6), (5.75, 1.06, -.6), (6, .94, .2), (6.24, 1.12, .7)]],
  ('roll', 5.15, -6, 0, 1.4, 1, -.4), ('roll', 7.72, -4, 0, .35, 1.3, 0), ('strike', 7.98, 0, 0, 3, 1, 0), ('impact', 8.0, -4, 0, 3, 1, 0), ('thud', 8.95, -5, 0, 1, 1, 0),
@@ -13,7 +13,11 @@ CUES = [
  ('blip', 22.2, -6, 0, .7, 1, .4), ('blip', 22.8, -6, 0, .7, .85, -.4), ('roll', 24.45, -5, 0, 1.5, .9, .5), ('thud', 25.5, -9, 0, 1, 1.2, .4), ('heart', 27.1, -8, 0, 1.2, 1.1, 0),
  ('pop', 28.5, -5, 0, .6, 1.3, -.2), ('heart', 28.55, -7, 0, 1.2, 1.05, 0), ('pop', 30.5, -5, 0, .6, .7, -.1), *[('hop', t, -7, 0, .8, p, -.2) for t, p in [(33, 1), (34, 1.1), (35, 1.2)]], *[('thud', t + .6, -13, 0, .6, 1.5, -.2) for t in (33, 34, 35)],
  ('riser', 38.0, -9, 0, 2.05, 1, 0), *[('thud', 38.35 + i * .17, -12 + i * .3, 0, .7, 1 + (i % 4) * .12, (-.6, .5, -.2, .7)[i % 4]) for i in range(9)], ('impact', 40.0, -2, 0, 4, 1, 0), ('pop', 42.12, -8, 0, .6, 1.1, 0), ('heart', 42.95, -10, 0, 1.2, 1.2, 0)]
+# Until one has its own recording, it borrows a relative's, at another pitch and a bit quieter or louder.
+LIKE = {'blip': ('pop', 1.5, 0), 'snap': ('pop', 1.9, 0), 'hop': ('pop', .75, 0), 'heart': ('chime', 1.25, 0), 'thud': ('impact', 1.5, -7)}
 def main():
+    global CUES; have = lambda n: (here / f'sounds/{n}.mp3').exists()
+    CUES = [(LIKE[c[0]][0], c[1], c[2] + LIKE[c[0]][2], c[3], c[4], c[5] * LIKE[c[0]][1], *c[6:]) if c[0] in LIKE and not have(c[0]) else c for c in CUES]
     gone = sorted({c[0] for c in CUES if not (here / f'sounds/{c[0]}.mp3').exists()}); cues = [c for c in CUES if c[0] not in gone]; talk = {'bot1', 'bot2', 'bot3', 'nah', 'hi', 'name', 'bug', 'eggs', 'no', 'purple', 'feel', 'chef', 'dinner', 'like', 'wifi', 'end'}
     names = sorted({c[0] for c in cues}); inputs = ['-i', str(here / 'sounds/music.mp3')] + [a for n in names for a in ('-i', str(here / f'sounds/{n}.mp3'))]; f = []; said, fx = [], []
     count = {n: sum(c[0] == n for c in cues) for n in names}; seen = dict.fromkeys(names, 0)
