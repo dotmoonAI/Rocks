@@ -20,6 +20,7 @@ Agent platform prototype: a flat round character and the "Make a Rock" flow. Ful
 - Git: every commit is in DotMoon's name (`157812386+dotmoonAI@users.noreply.github.com`), as author and committer. No co-author, session or "generated with" lines.
 - Logo: the first drawing. Don't touch it.
 - Feelings: the AI picks one per answer in a hidden `[[>>emotion]]` tag. The list is `MOODS` in `index.html`.
+- Secret: naming a Rock "Dotmoon" plays `boss`. Never advertise it, and never brag about feelings: people should find them out.
 - Voices: every Rock has one, and it only talks when you press speak or turn on always speak. Under his messages: like (talk like that again), dislike (the opposite), copy, speak.
 - App: `app/` (Tauri 2, Rust engine), screens in `design/app.html` (mock) and `design/live.js` (real), built by `design/build.py`. Server: the `rocks` Supabase function. Chats stay on the phone.
 - Checks: `node tools/app.mjs` (both modes), `python design/shots.py --quick` (every screen), `cargo test` in `app/`, and GitHub's emulators (`.github/workflows/android.yml`, driven by `app/test/drive.mjs`).
