@@ -68,10 +68,10 @@ const feelings = t => {
 
 // ---- 22 to 28. They call each other
 cue(22.1, G.p, 'hungry'); look(23.3, G.p, [.6, 0]); look(24.4, G.p, [.62, .02]); cue(23.0, G.p, 'wink'); look(24.3, G.chef, [-.62, 0]); cue(25.5, G.chef, 'excited'); cue(27.1, G.p, 'love'); cue(27.05, G.chef, 'proud');
-const calling = t => {
+const calling = t => {                                                                   // his shout blows the chat away
   bg(t < 24.5 ? NIGHT : NIGHT); const f = out((t - 24.45) / .5); disc(1920, 800, f * 2400, '#ff7a2e'); const go = spr(t - 24.4, 3.7), px = mix2(960, 560, spr(t - 24.1, 6)), y = 700, R = 210, enter = spr(t - 22, 8); put(G.p, px, y + (1 - enter) * 700, R, { ground: t > 24.6, still: true }); const cx = 2400 - go * 1010; if (t > 24.35) put(G.chef, cx, y, R, { roll: (cx - 1390) / R, ground: true, still: true });
-  const a = 1 - spr(t - 24.25, 14), up = spr(t - 23.0, 9) * 60; c.save(); c.globalAlpha = a; bubble('what should i cook tonight?', 1660, 170 - up, 70, '#f4f4f4', '#1d1d1d', t - 22.2, { mine: true }); bubble('I know a guy.', 300, 330 - up, 70, '#2c2c33', '#fff', t - 23.0); c.restore();
-  words([['Chef!', 23.5], ['We', 24.28], ['need', 24.4], ['you.', 24.55]], 560, 360, 124, '#fff', t, { a: 1 - spr(t - 25.5, 20) }); words([['Did', 25.62], ['somebody', 25.75], ['say', 26.1], ['dinner?', 26.3]], 960, 330, 150, NIGHT, t);
+  const a = 1 - spr(t - 23.42, 22), up = spr(t - 22.85, 9) * 60 + spr(t - 23.38, 9) * 300; c.save(); c.globalAlpha = a; bubble('what should i cook tonight?', 1660, 170 - up, 70, '#f4f4f4', '#1d1d1d', t - 22.2, { mine: true }); bubble('I know a guy.', 300, 330 - up, 70, '#2c2c33', '#fff', t - 22.8); c.restore();
+  words([['Chef!', 23.5], ['We', 24.28], ['need', 24.4], ['you.', 24.55]], 640, 360, 124, '#fff', t, { a: 1 - spr(t - 25.5, 20) }); words([['Did', 25.65], ['somebody', 25.87], ['say', 26.22], ['dinner?', 26.51]], 960, 330, 150, NIGHT, t);
 };
 
 // ---- 28 to 32. Like, dislike
