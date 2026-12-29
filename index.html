@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>A dot that acts</title>
+<meta name="claude:search" content="A grey page with one flat round character that has two big round eyes and no mouth. Buttons play six smooth animations: idle, thinking, spin, nodding, declined and done. He can wear glasses in four shapes with clear or dark lenses, a bucket hat, have a laptop with a choice of lid logos, and hold a fat cartoon paintbrush, and every part can be recoloured. A second view builds a character from any name you type into a pill, in a colour you choose. Includes the code to copy. Also: avatar maker, blob mascot, minimal character animation.">
+<style>
+:root{--bg:#3b3b3b;--ink:#f4f4f4;--body:#f4f4f4;--eye:#1d1d1d}
+*{box-sizing:border-box;min-width:0}
+html{height:100%}body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:16px/1.4 Inter,system-ui,sans-serif;display:flex;flex-direction:column}
+#stage{flex:1 0 auto;height:260px;width:100%;display:block;cursor:pointer;touch-action:manipulation}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:0 16px 20px;max-width:600px;margin:auto;width:100%}
+button{font:500 16px Inter,system-ui,sans-serif;color:#c9c9c9;background:none;border:0;border-radius:99px;min-height:44px;padding:0 16px;cursor:pointer}
+@media(hover:hover){button:hover{color:var(--ink)}}button[aria-pressed=true]{background:#565656;color:#fff}
+#wear{display:grid;grid-template-columns:repeat(4,minmax(0,84px));justify-content:center;gap:6px;width:100%;margin:6px 0}
+#wear button{height:auto;padding:4px 0 10px;border-radius:20px;display:grid;justify-items:center;font-size:14px}
+#wear canvas{width:72px;height:72px;display:block}
+#style{width:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:2px}
+#style button{padding:0 12px}
+#parts,#dyes{width:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+#parts button{display:flex;align-items:center;gap:8px;padding:0 14px 0 10px}
+#parts i{width:18px;height:18px;border-radius:50%}
+#dyes{margin:4px 0 8px}
+#dyes button,#dyes label{width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;position:relative;cursor:pointer}
+#dyes i{width:28px;height:28px;border-radius:50%;display:block}
+#dyes button[aria-pressed=true]{background:none;box-shadow:inset 0 0 0 3px #fff}
+#dyes input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#dyes label:focus-within{outline:2px solid #fff}
+#dyes label i{background:conic-gradient(#ff5f57,#ffd23c,#5fd068,#2fc4b2,#4f9bff,#7b61ff,#ff7eb6,#ff5f57)}
+#dyes button.reset{width:auto;border-radius:99px;padding:0 14px}
+.make{background:var(--ink);color:#262626;padding:0 22px;margin:8px 0 6px}
+@media(hover:hover){.make:hover{color:#000;background:#fff}}
+.row{width:100%;display:flex;justify-content:center}
+#maker{display:none;flex:none;flex-direction:column;align-items:center;gap:14px;padding:0 16px max(20px,env(safe-area-inset-bottom));width:100%}
+body.making{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+body.making nav{display:none}body.making #maker{display:flex;animation:rise .5s cubic-bezier(.2,.8,.2,1)}
+body.making #stage{flex:1 1 0;height:0;min-height:90px}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}}
+@media(prefers-reduced-motion:reduce){body.making #maker{animation:none}}
+#hues{display:grid;grid-template-columns:repeat(6,44px);gap:0 6px}
+#hues button,#hues label{width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;position:relative;cursor:pointer}
+#hues i{width:28px;height:28px;border-radius:50%;display:block}
+#hues button[aria-pressed=true],#hues label.on{background:none;box-shadow:inset 0 0 0 3px #fff}
+#hues input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#hues label:focus-within{outline:2px solid #fff}
+#hues label i{background:conic-gradient(#ff5f57,#ffd23c,#5fd068,#2fc4b2,#4f9bff,#7b61ff,#ff7eb6,#ff5f57)}
+@media(min-width:640px){#hues{grid-template-columns:repeat(12,44px);gap:0}}
+@media(max-height:430px){#hues{display:flex;width:100%;overflow-x:auto;scrollbar-width:none}#hues>*{flex:none}#maker{gap:6px;padding-bottom:10px}}
+#pill{display:flex;align-items:center;width:100%;max-width:440px;height:60px;padding:7px 7px 7px 24px;border-radius:99px;background:#272727;border:1px solid #525252;transition:border-color .2s}
+#pill:focus-within{border-color:#9a9a9a}
+#pill input{flex:1;height:100%;background:none;border:0;outline:0;color:#fff;font:500 18px Inter,system-ui,sans-serif}
+#pill input::placeholder{color:#a6a6a6;opacity:1}
+#pill button,#back{width:44px;height:44px;min-height:0;padding:0;display:grid;place-items:center;flex:none}
+#pill button{background:var(--ink);color:#262626;transition:opacity .2s,transform .3s cubic-bezier(.2,.8,.2,1)}
+#pill button:disabled{opacity:.25;transform:scale(.86);cursor:default}
+#back{display:none;position:absolute;top:10px;left:10px;z-index:1}body.making #back{display:grid}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tools{width:100%;display:flex;justify-content:center;gap:4px}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500&display=swap">
+</head><body>
+<button id="back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+<canvas id="stage" role="img" aria-label="A flat white circle character with two dark eyes"></canvas>
+<nav aria-label="Animations">
+<button id="a-idle" data-a="idle" aria-pressed="true">Idle</button><button id="a-think" data-a="think" aria-pressed="false">Thinking</button><button id="a-spin" data-a="spin" aria-pressed="false">Spin</button><button id="a-nod" data-a="nod" aria-pressed="false">Nodding</button><button id="a-no" data-a="no" aria-pressed="false">Declined</button><button id="a-done" data-a="done" aria-pressed="false">Done</button>
+<div class="row"><button class="make" id="make">Make a Rock</button></div>
+<div id="wear" role="group" aria-label="Accessories"></div>
+<div id="style" role="group" aria-label="Style"></div>
+<div id="parts" role="group" aria-label="What to colour"></div>
+<div id="dyes" role="group" aria-label="Colours"></div>
+<div class="tools"><button id="slow" aria-pressed="false">Slow motion</button><button id="copy">Copy code</button></div>
+</nav>
+<form id="maker" autocomplete="off">
+<div id="hues" role="group" aria-label="Colour"></div>
+<div id="pill"><input id="name" aria-label="Name" placeholder="Name your Rock" maxlength="32" spellcheck="false" autocapitalize="words" enterkeyhint="done"><button id="keep" aria-label="Keep it" title="Keep it" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.3 4.3L18.5 8"/></svg></button></div>
+<p class="sr" id="said" role="status"></p>
+</form>
+<script src="models.js"></script>
+<script src="names.js"></script>
+<script id="engine">
+// One flat ball (radius 1). His eyes live on a hidden sphere, turned by yaw, pitch and roll.
+const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k;
+const wrap = a => a - TAU * Math.round(a / TAU);
+const mj = p => (p = clamp(p), p * p * p * (10 + p * (6 * p - 15)));              // symmetrical ease, for lids and the melt
+const spring = p => p <= 0 ? 0 : 1 - (1 + 7 * p) * Math.exp(-7 * p);               // critically damped: fast start, long soft landing
+const on = (t, a, b, i = .4, o = .5) => spring((t - a) / i) - spring((t - b) / o);
+const steps = (t, list, dur) => list.reduce((v, k, i) => i ? v + (k[1] - list[i - 1][1]) * spring((t - k[0]) / (k[2] || dur)) : k[1], 0);
+const blink = (t, times, len = .24) => times.reduce((o, b) => { const p = (t - b) / len; return p <= 0 || p >= 1 ? o : Math.min(o, p < .4 ? 1 - mj(p / .4) : mj((p - .4) / .6)); }, 1);
+const REST = { x: 0, y: 0, yaw: 0, pitch: 0, roll: 0, lidL: 1, lidR: 1, size: 1, happy: 0, split: 0, orb: 0, d0: 0, d1: 0, d2: 0 };
+
+const ANIMS = {
+  // Calm and a bit curious: uneven glances over a slow float. Never fully parked.
+  idle: { dur: 11, pose(t) {
+    const yaw = [[0, 0], [1.3, .34], [2.9, .25], [4.1, -.38], [6.4, -.05], [7.7, .14], [9.7, 0]], pitch = [[0, 0], [1.3, -.14], [2.9, .08], [4.1, -.22], [6.4, .02], [7.7, -.28], [9.7, 0]];
+    const o = blink(t, [1.24, 3.5, 4.04, 6.34, 6.62, 9.64]), s = k => Math.sin(t * TAU * k / 11);
+    return { ...REST, y: .022 * s(3), yaw: steps(t, yaw, .42) + .018 * s(5), pitch: steps(t, pitch, .42) + .014 * s(4), roll: steps(t - .08, yaw, .95) * .22, x: steps(t - .08, yaw, .95) * .06, lidL: o, lidR: o };
+  } },
+  // Looks up, winds back, hangs in slow motion, then whips round once. The spin itself throws the dots out, and they
+  // keep circling on the leftover momentum until they settle in a row.
+  think: { dur: Infinity, pose(t) {
+    const wind = mj(t / .5) - mj((t - .5) / .55), x = clamp((t - .42) / .98), whip = Math.pow(x, 5), left = Math.exp(-4.6 * Math.max(0, t - 1.16));
+    const amp = mj((t - 2.2) / .55), d = i => { const u = (((t - 2.3 - i * .19) / 1.35) % 1 + 1) % 1; return u < .62 ? -.17 * amp * (.5 - .5 * Math.cos(TAU * u / .62)) : 0; };
+    const o = blink(t, [.02], .3) * (1 - .22 * wind);
+    return { ...REST, yaw: TAU * whip - .3 * wind, pitch: -.3 * mj(t / .45) * (1 - mj((t - .95) / .4)), roll: -.12 * wind + .1 * mj((t - .75) / .3), x: -.06 * wind + .05 * on(t, .95, 1.2, .3, .4), size: 1 + .05 * wind,
+      lidL: o, lidR: o, split: mj((t - .98) / .62), orb: t < 1.16 ? 0 : -TAU * left, d0: d(0), d1: d(1), d2: d(2) };
+  } },
+  // One full turn. The face really goes round the back.
+  spin: { dur: 2.3, once: true, pose(t) {
+    const wind = on(t, .02, .32, .45, .5), x = clamp((t - .3) / 1.25), turn = mj(1 - Math.pow(1 - x, 1.35)), o = blink(t, [1.5]);
+    return { ...REST, yaw: TAU * turn - .24 * wind, roll: -.05 * wind + .07 * Math.sin(turn * Math.PI), lidL: o, lidR: o };
+  } },
+  // A slow, warm yes: chin up, happy eyes the whole time, three soft dips that roll into each other.
+  nod: { dur: 3.3, once: true, pose(t) {
+    const glad = on(t, 0, 2.62, .5, .6), dip = u => { const n = Math.floor(u); return n < 0 || n > 2 ? 0 : [1, .92, .6][n] * (.5 - .5 * Math.cos(TAU * u)); };
+    const d = dip((t - .28) / .76), late = dip((t - .36) / .76);
+    return { ...REST, pitch: -.24 * glad + .36 * d, y: -.025 * glad + .055 * late, roll: .035 * glad, happy: glad, size: 1 + .06 * glad };
+  } },
+  // Eyes shut tight, a small head shake that fades out, then both eyes open together.
+  no: { dur: 2.3, once: true, pose(t) {
+    const env = mj((t - .1) / .3) * (1 - mj((t - .7) / .85)), a = (t - .1) * TAU * 2.1;
+    const o = Math.max(1 - mj((t - .01) / .15), mj((t - 1.5) / .3));
+    return { ...REST, yaw: .42 * Math.sin(a) * env, x: .05 * Math.sin(a - .5) * env, roll: .07 * Math.sin(a - .9) * env, pitch: .1 * on(t, .05, 1.35, .5, .6), lidL: o, lidR: o };
+  } },
+  // A long satisfied blink that opens into a smile, a slow tilt, and back to rest.
+  done: { dur: 3, once: true, pose(t) {
+    const glad = on(t, .3, 2.05, .5, .45), tilt = on(t, .3, 1.75, 1.1, 1.2), o = Math.min(blink(t, [.04], .55), blink(t, [2.12]));
+    return { ...REST, happy: glad, roll: .2 * tilt, x: .04 * tilt, pitch: .1 * on(t, .04, .4) - .1 * tilt, yaw: .1 * tilt, size: 1 + .06 * glad, lidL: o, lidR: o };
+  } }
+};
+const sample = (name, t) => { const A = ANIMS[name]; return A.pose(A.once ? Math.min(t, A.dur) : A.dur < Infinity ? ((t % A.dur) + A.dur) % A.dur : t); };
+
+// The body: one ball that can melt into three, joined by liquid necks. Returns closed outlines plus the middle ball's size.
+function outlines(p) {
+  const q = clamp(p.split), r0 = lerp(1, .22, q), r1 = lerp(.5, .22, q), turnX = Math.cos(p.orb), far = Math.sin(p.orb), X = .7 * q * (1 + .16 * Math.abs(far)), D = [p.d0, p.d1, p.d2].map(d => d * mj((q - .7) / .3));
+  const balls = [[-X * turnX, r1 * (1 + .2 * far * q)], [0, r0], [X * turnX, r1 * (1 - .2 * far * q)]], k = 2.7 * q * (1 - q) + .2 * q * mj(Math.abs(far) * 1.6), arc = (x, y, r) => Array.from({ length: 96 }, (_, i) => [x + r * Math.cos(i / 96 * TAU), y + r * Math.sin(i / 96 * TAU)]);
+  if (q < .001) return { shapes: [arc(0, 0, 1)], r0 };
+  if (k < .02) return { shapes: balls.map((b, i) => arc(b[0], D[i], b[1])), r0 };
+  const smin = (a, b) => { const h = clamp(.5 + .5 * (b - a) / k); return b + (a - b) * h - k * h * (1 - h); };
+  const f = (x, y) => { const [a, b, c] = balls.map(o => Math.hypot(x - o[0], y) - o[1]); return smin(smin(a, c), b); };
+  const root = (g, a, b) => { for (let i = 0; i < 26; i++) { const m = (a + b) / 2; g(m) < 0 ? a = m : b = m; } return a; };   // a inside, b outside
+  const lift = x => lerp(D[1], x < 0 ? D[0] : D[2], lerp(mj(Math.abs(x) / X), mj((Math.abs(x) / X - .32) / .36), mj((q - .86) / .08)));
+  const shapes = [], E = 1.3, N = 260; let start = null;
+  for (let i = 1; i <= N; i++) {
+    const a = -E + 2 * E * (i - 1) / N, b = -E + 2 * E * i / N, ia = f(a, 0) < 0, ib = f(b, 0) < 0;
+    if (!ia && ib) start = root(x => f(x, 0), b, a);
+    if (ia && !ib && start !== null) {
+      const end = root(x => f(x, 0), a, b), top = [], M = 72;
+      for (let j = 0; j <= M; j++) { const x = (start + end) / 2 - (end - start) / 2 * Math.cos(j / M * Math.PI); top.push([x, f(x, 0) < 0 ? root(y => f(x, y), 0, E) : 0]); }
+      shapes.push([...top.map(([x, y]) => [x, lift(x) - y]), ...top.reverse().map(([x, y]) => [x, lift(x) + y])]); start = null;
+    }
+  }
+  return { shapes, r0 };
+}
+
+// One eye as a thick line with round ends: a circle when open, a soft curve when shut or smiling.
+function eye(o, size, happy) {
+  const R = .235 * size, r = lerp(lerp(.058, R, o), .072, happy), W = Math.max(r, lerp(R * (1 + .1 * (1 - o)), R * 1.14, happy)), L = W - r;
+  const bend = lerp(-.05 * (1 - o), .13, happy) * Math.min(1, (L / .175) ** 2), sag = Math.abs(bend) + 1e-5, rad = (L * L + sag * sag) / (2 * sag), open = Math.asin(Math.min(1, L / rad)), dir = Math.sign(bend) || 1, pts = [];
+  const at = m => [rad * Math.sin(m * open), dir * (rad * (1 - Math.cos(m * open)) - sag / 2)], nor = m => dir * m * open;   // a true circular arc
+  const M = 48;
+  for (let i = 0; i <= M; i++) { const m = -1 + 2 * i / M, [x, y] = at(m), a = nor(m); pts.push([x + r * Math.sin(a), y - r * Math.cos(a)]); }
+  for (let i = 1; i < M; i++) { const a = nor(1) - Math.PI / 2 + Math.PI * i / M, [x, y] = at(1); pts.push([x + r * Math.cos(a), y + r * Math.sin(a)]); }
+  for (let i = M; i >= 0; i--) { const m = -1 + 2 * i / M, [x, y] = at(m), a = nor(m); pts.push([x - r * Math.sin(a), y + r * Math.cos(a)]); }
+  for (let i = 1; i < M; i++) { const a = nor(-1) + Math.PI / 2 + Math.PI * i / M, [x, y] = at(-1); pts.push([x + r * Math.cos(a), y + r * Math.sin(a)]); }
+  return pts;
+}
+
+const HALF = Math.PI / 2;
+const flat = (c, pts, fill) => { c.beginPath(); pts.forEach(q => c.lineTo(q[0], q[1])); c.closePath(); c.fillStyle = fill; c.fill(); };
+
+// ---- What he can wear and hold: real 3D models from Blender (models.js), one flat colour per part, no lighting ----
+const GEAR = { glasses: 'Glasses', hat: 'Hat', laptop: 'Laptop', brush: 'Paintbrush' };
+const LOGOS = { wink: 'Wink', moon: 'Moon', term: 'Terminal', star: 'Star', none: 'No logo' };
+const SHAPES = { round: 'Round', square: 'Square', cat: 'Cat eye', heart: 'Heart' };
+// colour of every named part, and how it follows the parts people can pick: [picked part, brightness against it]
+const PARTS = {
+  glasses: { Frame: '#3d5bff', Arms: '#3d5bff', Lenses: '#8fd3ff' }, hat: { Hat: '#ff6b4a', Band: '#fff0dc' },
+  laptop: { Laptop: '#8c94a6', Logo: '#f4f4f4' }, brush: { Paint: '#ff4f8b', Handle: '#f0b45c', Bristles: '#5a3d2e' }
+};
+const MESH = { frame: ['Frame', 1], arms: ['Arms', 1], lens: ['Lenses', 1], hat: ['Hat', 1], brim: ['Hat', .86], band: ['Band', 1], lid: ['Laptop', 1], base: ['Laptop', .8], keys: ['Laptop', .5], screen: ['', '#bfe3ff'], logo: ['Logo', 1], him: ['him', 1], himeye: ['himeye', 1], handle: ['Handle', 1], hair: ['Bristles', 1], paint: ['Paint', 1], metal: ['', '#c9d0da'], shine: ['', '#ffffff'] };
+const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), light = h => { const [r, g, b] = rgbOf(h); return (r * .3 + g * .59 + b * .11) / 255; };
+const partColour = (gear, item, part) => gear.dye?.[item]?.[part] || (part === 'Lenses' && gear.shades ? '#1d1d1d' : part === 'Arms' ? gear.dye?.glasses?.Frame : 0) || PARTS[item][part];
+
+const Stage3D = (() => {
+  const cv = document.createElement('canvas'), gl = cv.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
+  if (!gl || !window.MODELS) return null;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }, pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec3 p;uniform mat3 m;uniform vec3 o,k;void main(){vec3 q=m*p+o;gl_Position=vec4(q.x*k.x,q.y*k.y+k.z,-q.z*.3,1.);}'));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform vec4 c;void main(){gl_FragColor=c;}'));
+  gl.linkProgram(pr); gl.useProgram(pr);
+  const U = n => gl.getUniformLocation(pr, n), um = U('m'), uo = U('o'), uk = U('k'), uc = U('c'), at = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(at);
+  const buf = (kind, data) => { const b = gl.createBuffer(); gl.bindBuffer(kind, b); gl.bufferData(kind, data, gl.STATIC_DRAW); return b; };
+  const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, cache = {}, order = ['lens', 'shine'];
+  const load = k => cache[k] ||= MODELS[k].map(q => { const i = new Uint16Array(bytes(q.i)); return { v: buf(gl.ARRAY_BUFFER, new Int16Array(bytes(q.v))), i: buf(gl.ELEMENT_ARRAY_BUFFER, i), n: i.length, part: q.c }; }).sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part));
+  // the ball itself only writes depth, so whatever goes behind him is really hidden
+  const bv = [], bi = [], A = 64, B = 40; for (let i = 0; i <= B; i++) for (let j = 0; j <= A; j++) { const a = i / B * Math.PI, b = j / A * TAU; bv.push(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)); if (i < B && j < A) { const n = i * (A + 1) + j; bi.push(n, n + 1, n + A + 1, n + 1, n + A + 2, n + A + 1); } }
+  const ball = { v: buf(gl.ARRAY_BUFFER, new Float32Array(bv)), i: buf(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(bi)), n: bi.length };
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const mul = (a, b) => [0, 1, 2].map(r => [0, 1, 2].map(c => a[r][0] * b[0][c] + a[r][1] * b[1][c] + a[r][2] * b[2][c])), on3 = (m, v) => m.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+  const X = a => [[1, 0, 0], [0, Math.cos(a), -Math.sin(a)], [0, Math.sin(a), Math.cos(a)]], Y = a => [[Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)]], Z = a => [[Math.cos(a), -Math.sin(a), 0], [Math.sin(a), Math.cos(a), 0], [0, 0, 1]];
+  const put = (g, float) => { gl.bindBuffer(gl.ARRAY_BUFFER, g.v); gl.vertexAttribPointer(at, 3, float ? gl.FLOAT : gl.SHORT, !float, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.i); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_SHORT, 0); };
+  const mat = (m, s) => gl.uniformMatrix3fv(um, false, [0, 1, 2].flatMap(c => [0, 1, 2].map(r => m[r][c] * s)));
+  // how each thing is held: R moves its pivot, M turns the model around that pivot
+  const pose = (item, p, t) => {
+    const roll = Z(-p.roll), turn = mul(Y(p.yaw), X(p.pitch));
+    if (item === 'glasses') { const M = mul(roll, turn); return { pivot: [0, .05, 1], R: M, M, follow: 1 }; }
+    if (item === 'hat') {                                                                 // worn a little crooked, so you can see it turn; it also leans into each look and nod
+      const lean = mul(roll, mul(Z(-.16 * Math.sin(p.yaw)), X(.13))), M = mul(lean, mul(Y(p.yaw), mul(X(p.pitch * 1.25), mul(Z(.13), X(-.05)))));
+      return { pivot: [0, .8, 0], R: M, M, follow: 1 };
+    }
+    if (item === 'laptop') { const M = mul(Z(-p.roll * .6), mul(X(.2), mul(Y(p.yaw), X(p.pitch * .35)))); return { pivot: [-1.02, -.62, .86], R: M, M: mul(M, X(.008 * Math.sin(t * 2.1))), follow: 1 }; }
+    const M = mul(roll, turn);                                                                                   // the brush sways from where he grips the handle
+    return { pivot: [0.906, -0.377, 0.427], R: M, M: mul(M, mul(Z(.07 * Math.sin(t * 1.9) + .03 * Math.sin(t * 3.7)), X(.05 * Math.cos(t * 1.4)))), follow: 1 };
+  };
+  // w, h in pixels; k pixels per radius; drop = how far his centre sits below the middle, in pixels
+  return { cv, render(p, gear, w, h, k, drop, r0, fit, col) {
+    const list = Object.keys(GEAR).filter(i => gear[i]); if (!list.length || fit < .02) return false;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.colorMask(true, true, true, true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniform3f(uk, 2 * k / w, 2 * k / h, -2 * drop / h);
+    gl.colorMask(false, false, false, false); gl.uniform3f(uo, p.x, -p.y, 0); mat(X(0), r0 * .995); gl.uniform4f(uc, 0, 0, 0, 0); put(ball, true); gl.colorMask(true, true, true, true);
+    for (const item of list.sort((a, b) => (a === 'glasses') - (b === 'glasses'))) {
+      const { pivot, R, M, follow } = pose(item, p, gear.time || 0), z = fit * (gear.pop?.[item] ?? 1) * r0, hold = (R, M) => { const P = on3(R, pivot), Q = on3(M, pivot); gl.uniform3f(uo, p.x * follow + P[0] * r0 - Q[0] * z, -p.y * follow + P[1] * r0 - Q[1] * z, P[2] * r0 - Q[2] * z); mat(M, 2.2 * z); };
+      const set = item === 'glasses' ? load('glasses-' + (gear.shape || 'round')).filter(g => g.part !== 'shine' || gear.shine !== false) : item === 'laptop' && gear.logo !== 'none' ? [...load('laptop'), ...load('logo-' + (gear.logo || 'wink'))] : load(item);
+      for (const g of set) {
+        hold(R, M);
+        const [part, f] = MESH[g.part], c = rgbOf(part === 'him' ? col.body : part === 'himeye' ? col.eye : part ? partColour(gear, item, part) : f).map(v => v / 255 * (part ? f : 1)), a = g.part === 'lens' ? (gear.shades ? .94 : .34) : g.part === 'shine' ? (gear.shades ? .55 : .9) : 1;
+        gl.uniform4f(uc, c[0] * a, c[1] * a, c[2] * a, a); put(g);
+      }
+    }
+    return true;
+  } };
+})();
+
+// gear: { glasses: true, shape: 'heart', shades: false, shine: true, laptop: true, logo: 'wink', hat: true, dye: { hat: { Hat: '#7b61ff' } }, time: seconds, pop: { hat: 0 to 1 } }
+// view: { w, h, k, drop } in canvas pixels
+function draw(c, p, col, gear = {}, view) {
+  const { shapes, r0 } = outlines(p), melt = clamp(p.split), show = 1 - mj(melt / .5), fit = 1 - mj(melt / .3);
+  c.setTransform(view.k, 0, 0, view.k, view.w / 2, view.h / 2 + view.drop);
+  c.save(); c.translate(p.x, p.y);
+  c.save(); c.rotate(p.roll * (1 - mj(melt)));                                         // the row of dots stays level
+  c.beginPath(); for (const s of shapes) { s.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); }
+  c.fillStyle = col.body; c.fill(); c.restore();
+  if (show > .02) {
+    c.rotate(p.roll); c.beginPath(); c.arc(0, 0, r0, 0, TAU); c.clip();
+    for (const side of [-1, 1]) {
+      const mid = wrap(p.yaw + side * .38); if (Math.abs(mid) > HALF + .3) continue;    // round the back
+      flat(c, eye(side < 0 ? p.lidL : p.lidR, p.size * show, p.happy).map(([x, y]) => {
+        const lon = clamp(mid + x, -HALF, HALF), lat = p.pitch - .06 + y; return [r0 * Math.sin(lon) * Math.cos(lat), r0 * Math.sin(lat)];
+      }), col.eye);
+    }
+  }
+  c.restore();
+  if (Stage3D?.render(p, gear, view.w, view.h, view.k, view.drop, r0, fit, col)) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(Stage3D.cv, 0, 0); }
+}
+
+// Change animation at any moment: leftover offset and speed melt away on the same spring.
+class Actor {
+  constructor(name) { this.name = name; this.t = 0; this.age = 9; this.w = 10; this.off = {}; this.vel = {}; this.cur = sample(name, 0); }
+  play(name) {
+    const a = sample(name, 0), b = sample(name, .016), melted = this.cur.split > .4;
+    for (const k in REST) this.off[k] = [k === 'yaw' || k === 'orb' ? wrap(this.cur[k] - a[k]) : this.cur[k] - a[k], clamp((this.vel[k] || 0) - (b[k] - a[k]) / .016, -5, 5)];
+    if (melted) { this.off.yaw = [-TAU, 0]; this.off.split[1] = 0; this.off.orb[1] = 0; }                  // the dots flow back together while he spins down
+    this.w = melted ? 6 : 10; this.name = name; this.t = 0; this.age = 0;
+  }
+  step(dt) {
+    this.t += dt; this.age += dt;
+    if (ANIMS[this.name].once && this.t >= ANIMS[this.name].dur) { this.play('idle'); this.onend?.(); }
+    const p = sample(this.name, this.t), d = Math.exp(-this.w * this.age);
+    for (const k in this.off) p[k] += (this.off[k][0] + (this.off[k][1] + this.w * this.off[k][0]) * this.age) * d;
+    if (dt > 0) for (const k in REST) this.vel[k] = (k === 'yaw' || k === 'orb' ? wrap(p[k] - this.cur[k]) : p[k] - this.cur[k]) / dt;
+    this.cur = { ...p }; for (const k of ['lidL', 'lidR', 'happy', 'split']) p[k] = clamp(p[k]);
+    return p;
+  }
+}
+</script>
+<script>
+{
+const $ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)], cv = $('#stage'), c = cv.getContext('2d'), css = getComputedStyle(document.documentElement);
+const col = { body: css.getPropertyValue('--body').trim(), eye: css.getPropertyValue('--eye').trim() }, base = { ...col };
+const him = new Actor('idle'), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const look = { x: 0, y: 0, gx: 0, gy: 0, k: 0, until: 0 }; let slow = 1, tap = 9;
+
+// what he has on, remembered on this device
+const DYES = { White: '#f4f4f4', Red: '#ff5f57', Orange: '#ff9a3c', Yellow: '#ffd23c', Green: '#5fd068', Teal: '#2fc4b2', Blue: '#3d5bff', Purple: '#7b61ff', Pink: '#ff7eb6', Brown: '#9a6236', Black: '#262626' };
+const gear = { glasses: true, shape: 'round', shades: false, shine: true, logo: 'wink', hat: false, laptop: false, brush: false, dye: {}, pop: {}, time: 0 }, since = {};
+let target = ['glasses', 'Frame'];
+try {
+  const m = JSON.parse(localStorage.getItem('gear') || '{}'); for (const k in GEAR) if (typeof m[k] === 'boolean') gear[k] = m[k];
+  if (SHAPES[m.shape]) gear.shape = m.shape; gear.shades = !!m.shades; gear.shine = m.shine !== false; if (LOGOS[m.logo]) gear.logo = m.logo;
+  for (const k in m.dye) for (const q in m.dye[k]) if (/^#[0-9a-f]{6}$/.test(m.dye[k][q]) && (k === 'him' || PARTS[k]?.[q])) (gear.dye[k] ||= {})[q] = m.dye[k][q];
+} catch {}
+const save = () => { if (document.body.classList.contains('making')) return; try { const { pop, time, ...keep } = gear; localStorage.setItem('gear', JSON.stringify(keep)); } catch {} };
+const colourOf = ([k, q]) => k === 'him' ? gear.dye.him?.Him || base.body : partColour(gear, k, q), same = (a, b) => a[0] === b[0] && a[1] === b[1];
+
+$('#wear').innerHTML = Object.entries(GEAR).map(([k, n]) => `<button id="w-${k}" data-w="${k}"><canvas width="216" height="216"></canvas>${n}</button>`).join('');
+let goal = base.body, tint = rgbOf(goal), going = false;                                  // his colour glides to the new one
+const eyeOn = h => light(h) < .42 ? '#f4f4f4' : base.eye, dress = () => { col.body = '#' + tint.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''); col.eye = eyeOn(col.body); };
+const refresh = () => {                                                                  // colours, thumbnails and pressed states
+  goal = colourOf(['him', 'Him']); if (still || !going) { tint = rgbOf(goal); dress(); }
+  const look = { body: goal, eye: eyeOn(goal) };
+  all('[data-w]').forEach(b => { const k = b.dataset.w, g = b.firstChild.getContext('2d'); b.setAttribute('aria-pressed', gear[k]); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 216, 216); draw(g, { ...REST, yaw: k === 'brush' ? -.25 : 0, x: k === 'laptop' ? .3 : 0 }, look, { [k]: true, shape: gear.shape, shades: gear.shades, shine: gear.shine, logo: gear.logo, dye: gear.dye }, { w: 216, h: 216, k: k === 'laptop' || k === 'brush' ? 62 : 68, drop: k === 'hat' ? 22 : 0 }); });
+};
+const changed = () => { refresh(); panel(); save(); run(); if (still) paint(him.cur); };
+all('[data-w]').forEach(b => b.onclick = () => { const k = b.dataset.w; gear[k] = !gear[k]; since[k] = 0; target = gear[k] ? [k, Object.keys(PARTS[k])[0]] : ['him', 'Him']; changed(); });
+const panel = () => {
+  const back = document.activeElement?.id, list = [['him', 'Him'], ...Object.keys(GEAR).filter(k => gear[k]).flatMap(k => Object.keys(PARTS[k]).filter(q => q !== 'Logo' || !['wink', 'none'].includes(gear.logo)).map(q => [k, q]))];
+  if (!list.some(q => same(q, target))) target = list[0];
+  const pick = (o, on, id) => Object.entries(o).map(([k, n]) => `<button id="${id}-${k}" data-${id}="${k}" aria-pressed="${on === k}">${n}</button>`).join(''), flip = k => `<button id="f-${k}" data-f="${k}" aria-pressed="${gear[k]}">${k[0].toUpperCase() + k.slice(1)}</button>`;
+  $('#style').innerHTML = target[0] === 'glasses' ? pick(SHAPES, gear.shape, 's') + flip('shades') + flip('shine') : target[0] === 'laptop' ? pick(LOGOS, gear.logo, 'l') : '';
+  all('[data-s]').forEach(b => b.onclick = () => { gear.shape = b.dataset.s; since.glasses = 0; changed(); });
+  all('[data-l]').forEach(b => b.onclick = () => { gear.logo = b.dataset.l; changed(); });
+  all('[data-f]').forEach(b => b.onclick = () => { gear[b.dataset.f] = !gear[b.dataset.f]; changed(); });
+  $('#parts').innerHTML = list.map((q, i) => `<button id="p-${q.join('-')}" data-i="${i}" aria-pressed="${same(q, target)}"><i style="background:${colourOf(q)}"></i>${q[1]}</button>`).join('');
+  all('#parts button').forEach(b => b.onclick = () => { target = list[b.dataset.i]; panel(); });
+  const now = colourOf(target), [k, q] = target, set = h => { gear.dye[k] ||= {}; if (h) gear.dye[k][q] = h.toLowerCase(); else delete gear.dye[k][q]; };
+  $('#dyes').innerHTML = Object.entries(DYES).map(([n, h]) => `<button id="d-${n}" data-h="${h}" aria-label="${n}" title="${n}" aria-pressed="${h === now}"><i style="background:${h}"></i></button>`).join('') + `<label title="Any colour"><i></i><input type="color" id="d-any" aria-label="Any colour" value="${now}"></label>` + (gear.dye[k]?.[q] ? '<button class="reset" id="d-reset">Reset</button>' : '');
+  all('#dyes [data-h]').forEach(b => b.onclick = () => { set(b.dataset.h); changed(); });
+  $('#d-any').oninput = e => { set(e.target.value); refresh(); save(); run(); $(`#p-${target.join('-')} i`).style.background = e.target.value; };
+  $('#d-any').onchange = panel; if ($('#d-reset')) $('#d-reset').onclick = () => { set(null); changed(); };
+  if (back) document.getElementById(back)?.focus({ preventScroll: true });
+};
+
+const buttons = all('[data-a]'), press = n => buttons.forEach(b => b.setAttribute('aria-pressed', b.dataset.a === n));
+him.onend = () => { const a = making() ? { think: 'done', spin: 'done', idle: '' }[react] ?? react : ''; react = ''; if (a) him.play(a); press(a || 'idle'); };
+let react = '';
+buttons.forEach(b => b.onclick = () => { him.play(b.dataset.a); press(b.dataset.a); run(); });
+$('#slow').onclick = e => { slow = slow === 1 ? .2 : 1; e.currentTarget.setAttribute('aria-pressed', slow !== 1); };
+$('#copy').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText($('#engine').textContent.trim() + '\n// The 3D models are in models.js and the name reader is in names.js. Load both before this file.'); b.textContent = 'Copied'; } catch { b.textContent = 'Copy was blocked'; } setTimeout(() => b.textContent = 'Copy code', 1800); };
+let room = gear.laptop || gear.brush ? 3.8 : 2.9;                                          // he steps back when he has something beside him
+const size = () => Math.min(cv.clientWidth / room, cv.clientHeight / 2.95, 230) * grow, LOW = .16;
+const aim = e => { const b = cv.getBoundingClientRect(), r = size() * 2.2; look.x = clamp((e.clientX - b.left - b.width / 2) / r, -1, 1) * .5; look.y = clamp((e.clientY - b.top - b.height / 2 - LOW * size()) / r, -1, 1) * .45; look.until = performance.now() + 1500; };
+cv.onpointermove = aim; cv.onpointerdown = e => { aim(e); tap = 0; run(); };
+const paint = p => {
+  const r = Math.min(devicePixelRatio || 1, 3), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r), k = size() * r;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); draw(c, p, col, gear, { w, h, k, drop: LOW * k + slide * k });
+};
+
+// ---- make a Rock: type a name, he spins and comes back as it
+const making = () => document.body.classList.contains('making'), pack = () => JSON.parse(JSON.stringify((({ pop, time, ...g }) => g)(gear)));
+const thing = { name: '', colour: null }; let mine = null, next = null, wait = 0, grow = 1, big = 1, slide = 0, key = '';
+try { const m = JSON.parse(localStorage.getItem('thing') || '{}'); thing.name = String(m.name || '').slice(0, 32); if (/^#[0-9a-f]{6}$/.test(m.colour)) thing.colour = m.colour; } catch {}
+const gap = (a, b) => { const [r, g, l] = rgbOf(a), [R, G, B] = rgbOf(b); return Math.hypot((r - R) * .8, g - G, (l - B) * .7); };
+const clear = (h, body) => gap(h, body) > 75 ? h : light(body) > .62 ? '#262626' : light(body) < .3 ? '#fff0dc' : gap('#fff0dc', body) > gap('#2b3674', body) ? '#fff0dc' : '#2b3674';   // nothing he wears gets lost against him
+const build = () => {
+  const got = NAMES.read(thing.name), body = thing.colour || got.colour || base.body, g = got.gear, d = g.dye;
+  for (const [k, q] of [['glasses', 'Frame'], ['hat', 'Hat'], ['laptop', 'Laptop'], ['brush', 'Handle']]) if (d[k]?.[q]) d[k][q] = clear(d[k][q], body);
+  if (d.hat && gap(d.hat.Hat, d.hat.Band) < 75) d.hat.Band = light(d.hat.Hat) > .5 ? '#2b3674' : '#fff0dc';
+  if (d.brush && gap(d.brush.Paint, d.brush.Handle) < 75) d.brush.Handle = '#f4f4f4';
+  if (d.laptop && gap(d.laptop.Laptop, d.laptop.Logo) < 75) d.laptop.Logo = light(d.laptop.Laptop) > .5 ? '#262626' : '#f4f4f4';
+  d.him = { Him: body }; return { ...got, body };
+};
+const wearAll = g => { for (const k in GEAR) if (g[k] && !gear[k]) since[k] = 0; Object.assign(gear, g); refresh(); };
+const hues = () => { const now = build().body; $('#hues').innerHTML ||= Object.entries(DYES).map(([n, h]) => `<button type="button" data-hue="${h}" aria-label="${n}" title="${n}"><i style="background:${h}"></i></button>`).join('') + '<label title="Any colour"><i></i><input type="color" id="hue-any" aria-label="Any colour"></label>';
+  let hit = false; all('[data-hue]').forEach(b => { const on = b.dataset.hue === now; hit ||= on; b.setAttribute('aria-pressed', on); }); $('#hue-any').value = now; $('#hues label').classList.toggle('on', !hit); };
+const swap = () => { if (!next) return; wearAll(next.gear); big = next.size; react = thing.name.trim() ? next.act : ''; next = null; if (still) { grow = big; paint(him.cur); } };
+const make = turn => {                                                                     // turn: he spins, and changes while his back is to you
+  clearTimeout(wait); const got = build(), id = JSON.stringify([got.gear, got.size]); $('#keep').disabled = !thing.name.trim(); hues();
+  try { localStorage.setItem('thing', JSON.stringify(thing)); } catch {}
+  if (id === key) return; key = id; next = got;
+  $('#said').textContent = thing.name.trim() ? `${thing.name}: ${Object.keys(GEAR).filter(k => got.gear[k]).map(k => GEAR[k].toLowerCase()).join(', ') || 'no accessories'}` : '';
+  if (!turn || still) return swap(), run();
+  if (him.name !== 'spin' || him.t > .75) him.play('spin'); press('spin'); run();
+};
+const pose = f => { const b = cv.getBoundingClientRect(), y = () => cv.getBoundingClientRect().top + cv.clientHeight / 2, a = y(), k = size(); f(); if (!still && b.height) { slide = clamp((a - y()) / size(), -.9, .9); grow *= clamp(k / size(), .6, 1.6); } };
+const leave = kept => { clearTimeout(wait); if (kept && next) swap(); next = null; big = 1; pose(() => document.body.classList.remove('making')); if (!kept) Object.assign(gear, mine); target = ['him', 'Him']; him.play(kept ? 'done' : 'idle'); press(kept ? 'done' : 'idle'); changed(); scrollTo(0, 0); $('#make').focus({ preventScroll: true }); };
+$('#make').onclick = () => { mine = pack(); key = ''; scrollTo(0, 0); $('#name').value = thing.name; pose(() => document.body.classList.add('making')); make(true); if (matchMedia('(hover:hover)').matches) $('#name').focus(); };
+$('#back').onclick = () => leave(false);
+$('#name').oninput = e => { thing.name = e.target.value; $('#keep').disabled = !thing.name.trim(); look.x = clamp(thing.name.length / 24 - .5, -.4, .4); look.y = .4; look.until = performance.now() + 900; clearTimeout(wait); wait = setTimeout(() => make(true), 480); run(); };
+$('#name').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); thing.name = e.target.value; make(true); if (!matchMedia('(hover:hover)').matches) e.target.blur(); } if (e.key === 'Escape') leave(false); };
+$('#maker').onsubmit = e => { e.preventDefault(); if (thing.name.trim()) { make(false); leave(true); } };
+hues();
+all('[data-hue]').forEach(b => b.onclick = () => { thing.colour = thing.colour === b.dataset.hue ? null : b.dataset.hue; make(!!next); });
+$('#hue-any').oninput = e => { thing.colour = e.target.value.toLowerCase(); make(!!next); };
+let last = 0;
+const loop = now => {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; tap += dt; gear.time += dt * slow; room += ((gear.laptop || gear.brush ? 3.8 : 2.9) - room) * (1 - Math.exp(-dt * 7));
+  for (const k in GEAR) { since[k] = (since[k] ?? 9) + dt; gear.pop[k] = still ? 1 : 1 - Math.exp(-9 * since[k]) * Math.cos(13 * since[k]); }
+  const u = 1 - Math.exp(-dt * 7); grow += (big - grow) * u; slide -= slide * u; const to = rgbOf(goal); tint = tint.map((v, i) => Math.abs(to[i] - v) < .6 ? to[i] : v + (to[i] - v) * (1 - Math.exp(-dt * 9))); dress();
+  if (next && (him.name !== 'spin' || him.t > .8)) swap();
+  const p = him.step(dt * slow), want = now < look.until && him.name === 'idle' && him.cur.split < .02 ? 1 : 0, e = k => 1 - Math.exp(-dt * k);
+  look.k += (want - look.k) * e(9); look.gx += (look.x - look.gx) * e(13); look.gy += (look.y - look.gy) * e(13);
+  p.yaw += wrap(look.gx - p.yaw) * look.k; p.pitch += (look.gy - p.pitch) * look.k; p.roll += (look.gx * .2 - p.roll) * look.k;
+  if (tap < .3) { const o = blink(tap, [0]); p.lidL *= o; p.lidR *= o; }
+  paint(p);
+  if (still && him.name === 'idle' && him.age > 1) { going = false; return; }              // reduced motion: only move when asked
+  requestAnimationFrame(loop);
+};
+const run = () => { if (!going) { going = true; last = performance.now(); requestAnimationFrame(loop); } };
+refresh(); panel(); paint(sample('idle', 0)); if (!still) run();
+const ro = new ResizeObserver(() => paint(him.cur)); ro.observe(cv);
+}
+</script>
+</body></html>
