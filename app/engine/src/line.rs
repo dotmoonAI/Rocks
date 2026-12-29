@@ -95,11 +95,11 @@ impl Engine {
         let mut step = from; let mut again = from > 0;
         loop {
             while self.tired.lock().unwrap().get(&step).is_some_and(|t| t.elapsed() < REST) { step += 1; }
-            let mut ask = wish.clone(); ask["step"] = json!(step);
+            let mut ask = wish.clone(); ask["step"] = json!(step); let mine = self.mine()["google"] == true; if mine { ask["plan"] = json!(true); }
             let sent = self.http.post(format!("{}/functions/v1/rocks", self.server)).bearer_auth(self.token().await?).json(&ask).send().await.map_err(|_| OFFLINE)?;
             let (status, door) = (sent.status().as_u16(), sent.json::<Value>().await.unwrap_or_default());
             match status {
-                200 => if let Some(line) = open(&door, step, who(wish)).await { return Ok(line) },
+                200 => { let door = if mine { self.my_door(&door).await? } else { Some(door) }; if let Some(door) = door { if let Some(line) = open(&door, step, who(wish)).await { return Ok(line) } } }
                 502 => {}
                 410 => { // that was the last one. If some were only resting, wake them up once
                     let mut tired = self.tired.lock().unwrap(); let any = !tired.is_empty(); tired.clear();

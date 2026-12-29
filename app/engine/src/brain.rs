@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 /// What you send: words, a voice note (16 bit, 16 kHz, base64), or a picture (jpeg, base64).
 #[derive(Clone, Default)]
 pub struct Say { pub text: String, pub voice: Vec<String>, pub picture: String }
-/// What happens, the moment it happens: heard, react, reply, choose, remember, soul, call, browse, sound, hand, done, end.
+/// What happens, the moment it happens: heard, react, reply, choose, remember, soul, call, browse, bye, raw, sound, hand, done, end.
 pub type Act = Value;
 
 const FRESH: Duration = Duration::from_secs(45);
@@ -35,6 +35,12 @@ impl Engine {
         if !say.voice.is_empty() {
             let words = self.listen(slot, &say.voice).await?; if words.is_empty() { return Err("I didn't hear anything. Try again?".into()) }
             tell(json!({ "heard": words })); say.text = words;
+        }
+        // Your own brain. The page already wrote everything down for it, and reads the answer itself.
+        if wish["messages"].is_array() {
+            let mut messages = wish["messages"].clone(); let last = messages.as_array_mut().and_then(|m| m.last_mut()).ok_or(TROUBLE)?;
+            if let Some(t) = last["content"].as_str() { last["content"] = json!(t.replacen("{{heard}}", &say.text, 1)); }
+            tell(json!({ "raw": self.mind(&messages).await? })); return Ok(())
         }
         let mut talk = wish.clone(); talk["text"] = json!(say.text);
         if !say.picture.is_empty() { talk["picture"] = json!(say.picture); }

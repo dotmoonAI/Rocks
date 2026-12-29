@@ -130,6 +130,9 @@ const reading = (model: string, w: Wish) => ({
   outputAudioTranscription: {},
 });
 
+/** For who brings their own Google key: what the model is set up with, and no pass. Their key never comes here. */
+export const plan = (step: number, w: Wish) => { const model = MODELS[step]; return model ? { status: 200, model, setup: setup(model, w) } : { status: 410 }; };
+
 export async function door(step: number, w: Wish) {
   const all = steps(); if (!all.length) return { status: 503 }; const it = all[step]; if (!it) return { status: 410 };
   const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();

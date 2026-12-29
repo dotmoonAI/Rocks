@@ -18,12 +18,16 @@ async fn world() -> (String, Arc<Mutex<Vec<Value>>>) {
             let body = loop { let n = s.read(&mut b).await.unwrap(); if n == 0 { return } got.extend(&b[..n]); let t = String::from_utf8_lossy(&got).into_owned();
                 if let Some((h, rest)) = t.split_once("\r\n\r\n") { let long = h.lines().find_map(|l| l.to_lowercase().strip_prefix("content-length: ").map(|n| n.trim().parse::<usize>().unwrap())).unwrap_or(0); if rest.len() >= long { break (h.to_string(), rest.to_string()) } } };
             let (status, out) = if body.0.contains("/auth/v1/otp") { (200, json!({})) } else if body.0.contains("/auth/v1/token") { (200, json!({ "access_token": "a", "refresh_token": "r", "expires_in": 3600, "user": { "email": "p@x.y", "user_metadata": { "full_name": "Pat Stone" } } })) } else {
+                let head = body.0.to_lowercase(); if head.starts_with("get /v1/models") { (if head.contains("bearer good") { 200 } else { 401 }, json!({ "data": [{ "id": "models/llama" }, { "id": "embed-x" }] })) } else {
                 let w: Value = serde_json::from_str(&body.1).unwrap(); log.lock().unwrap().push(w.clone());
+                if head.starts_with("post /v1/chat/completions") { assert!(head.contains("bearer good")); (200, json!({ "choices": [{ "message": { "content": format!("[[>>wink]] own {}", w["messages"][0]["content"].as_str().unwrap()) } }] })) }
+                else if head.starts_with("post /v1beta/auth_tokens") { if head.contains("x-goog-api-key: aq.good") { (200, json!({ "name": "auth_tokens/x" })) } else { (400, json!({ "error": { "details": [{ "reason": "API_KEY_INVALID" }] } })) } }
+                else if w["plan"] == true { (200, json!({ "model": "gemini-3.8-live", "setup": {} })) } else
                 if w["warm"] == true { (200, json!({ "ok": true })) } else if w["talk"].is_object() {
                     let t = w["talk"]["text"].as_str().unwrap(); if t == "slow" { tokio::time::sleep(Duration::from_secs(9)).await; }
                     match t { "sleep" => (410, json!({ "error": "Everyone is asleep." })), "gone" => (401, json!({ "error": "Sign in again." })), "broken" => (200, json!("?")),
                         _ => (200, json!({ "acts": [{ "react": "love", "also": true }, { "reply": format!("[[>>wink]] {t}!") }], "by": "x" })) }
-                } else { let step = w["step"].as_u64().unwrap(); match step { 0 | 2 => (200, json!({ "url": format!("{live}/{step}"), "hello": { "setup": step }, "model": "gemini-3.8-live" })), 1 => (502, json!({ "more": true })), _ => (410, json!({ "error": "Everyone is asleep." })) } } };
+                } else { let step = w["step"].as_u64().unwrap(); match step { 0 | 2 => (200, json!({ "url": format!("{live}/{step}"), "hello": { "setup": step }, "model": "gemini-3.8-live" })), 1 => (502, json!({ "more": true })), _ => (410, json!({ "error": "Everyone is asleep." })) } } } };
             let out = out.to_string(); let _ = s.write_all(format!("HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{out}", out.len()).as_bytes()).await;
         });
     }});
@@ -110,4 +114,22 @@ async fn a_whole_day() {
 async fn no_wifi_is_not_a_sign_out() {
     let dir = folder("off"); std::fs::create_dir_all(&dir).unwrap(); std::fs::write(dir.join("session"), r#"{"user":{"name":"Pat"},"refresh":"r"}"#).unwrap();
     let e = Engine::at("http://127.0.0.1:9", &dir, 53912); assert_eq!(go(&e, "a", json!({}), "hi").await.0, Err("offline".into())); assert_eq!(e.warm().await, Err("offline".into())); assert_eq!(e.me().unwrap()["name"], "Pat"); let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn your_own_brain() {
+    let (server, asked) = world().await; let f = folder("own"); let e = Engine::at(&server, &f, 0);
+    std::fs::write(f.join("session"), json!({ "user": {}, "refresh": "r" }).to_string()).unwrap();
+    assert_eq!(e.mine(), json!({ "on": "rocks", "url": "", "model": "", "key": false, "google": false }));
+    assert_eq!(e.find(&server, "bad").await, Err("That key was not accepted.".into()));
+    let there = e.find(&server, "good").await.unwrap(); assert_eq!(there, json!({ "url": format!("{server}/v1"), "models": ["llama"] }));
+    assert!(e.choose(&json!({ "on": "key", "url": "http://example.com/v1", "model": "x", "key": "k" })).is_err(), "no key without https");
+    let mine = e.choose(&json!({ "on": "key", "url": there["url"], "model": "llama", "key": "good" })).unwrap(); assert_eq!(mine["key"], true); assert!(!mine.to_string().contains("good"));
+    let (r, got) = go(&e, "a", json!({ "messages": [{ "role": "user", "content": "hi {{heard}}" }] }), "there").await; assert!(r.is_ok()); assert_eq!(got, [json!({ "raw": "[[>>wink]] own hi there" })]);
+    assert!(asked.lock().unwrap().iter().all(|w| w.get("talk").is_none()), "our server never saw it");
+    // it is still there next time, and the same address does not need the key again. Another one does.
+    let e = Engine::at(&server, &f, 0); assert_eq!(e.mine()["model"], "llama"); e.choose(&json!({ "on": "key", "url": there["url"], "model": "other" })).unwrap(); assert_eq!(e.mine()["key"], true);
+    assert_eq!(e.choose(&json!({ "on": "computer", "url": "http://192.168.1.9:1234/v1", "model": "m" })).unwrap()["key"], false);
+    e.choose(&json!({ "google": "AQ.bad" })).unwrap(); let (r, _) = go(&e, "v", json!({ "read": true }), "read me").await; assert_eq!(r, Err("Google did not take your key. Look at it in settings.".into()));
+    e.sign_out().await; assert_eq!(e.mine()["on"], "rocks"); assert!(!f.join("own.json").exists());
 }

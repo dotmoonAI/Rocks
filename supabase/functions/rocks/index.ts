@@ -3,7 +3,7 @@
 // Secrets, in Supabase > Edge Functions > Secrets: OPENROUTER_KEY for talking, ROCK_KEY and ROCK_KEY2 (aistudio.google.com) for his voice, ears and hands
 // Optional: ROCKS_DAILY_LIMIT
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { door, type Wish } from './door.ts';
+import { door, plan, type Wish } from './door.ts';
 import { talk, type Talk } from './talk.ts';
 
 const env = (n: string, or = '') => Deno.env.get(n) || or;
@@ -19,7 +19,7 @@ Deno.serve(async request => {
     const token = request.headers.get('authorization')?.replace(/^Bearer /i, ''), { data } = token ? await db.auth.getClaims(token) : { data: null };
     if (!data?.claims?.sub || data.claims.role !== 'authenticated') return no(401, 'Sign in again.');
     const raw = await request.text(); if (raw.length > 4_000_000) return no(413, 'That is too much at once.');
-    let wish: Wish & { talk?: Talk; warm?: unknown }; try { wish = JSON.parse(raw) ?? {}; } catch { return no(400, 'I could not read that.'); }
+    let wish: Wish & { talk?: Talk; warm?: unknown; plan?: unknown }; try { wish = JSON.parse(raw) ?? {}; } catch { return no(400, 'I could not read that.'); }
     if (wish.warm === true) return Response.json({ ok: true });
     const spend = () => db.rpc('app_spend', { person: data.claims.sub, which: 'rocks', ceiling: LIMIT }), full = 'That is all for today. Back tomorrow.';
     if (wish.talk && typeof wish.talk === 'object') {
@@ -29,6 +29,7 @@ Deno.serve(async request => {
     }
     if (raw.length > 200_000) return no(413, 'That is too much at once.');
     const step = Math.max(0, Math.floor(Number(wish.step) || 0));
+    if (wish.plan === true) { const p = plan(step, wish); return p.status === 200 ? Response.json(p) : no(410, 'Everyone is asleep. Try again in a minute.'); }
     // Counting and opening at the same time saves a trip.
     const [count, open] = await Promise.all([spend(), door(step, wish)]);
     if (count.error) throw new Error(count.error.message);

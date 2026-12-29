@@ -38,6 +38,8 @@ if (real) {
   const marked = (q, v) => rocks.flatMap(r => r.chat.filter(m => m[0] === 'his' && m[5] === v && (r === q || m[4] === q.name)).map(m => m[1].slice(0, 300))).slice(-8);
   const other = (r, q) => r.team ? null : q !== r ? r : here(r) && guest && !guest.off ? guest.r : null;      // who else is in this chat
   const wish = (r, q, more) => ({ rock: q.name, with: other(r, q)?.name, visiting: !r.team && q !== r, soul: (q.soul || []).map(l => l[0]), team: (r.team ? r.m.map(m => m.of) : q !== r ? [r] : solo()).filter(m => m !== q).map(m => m.name).slice(0, 30), notes: know.notes, good: marked(q, 1), bad: marked(q, -1), chat: record(r, q.name), can: ['sounds', ...(window.WebDoor && (r.team || q === r) ? ['browse'] : []), ...(other(r, q) ? ['stay', 'pass'] : [])], now: new Date().toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }), place: r.team ? `This is the team chat "${r.name}" with ${r.m.map(m => m.name).join(', ')}. Say your part, and bring in the one who knows better.` : '', ...more });
+  /** What goes to your own brain: everything he knows, written down right here. Nothing of it passes through our server. */
+  let own = { on: 'rocks' }; const forMine = (w, what) => { if (own.on === 'rocks' || w.read) return w; if (own.on === 'computer') { let n = 0; w = { ...w, chat: w.chat.slice().reverse().filter(m => (n += m.text.length) < 24e3).reverse() }; } return { ...w, messages: MIND.chat({ ...w, text: what.voice?.length ? '{{heard}}' : what.text || '', picture: what.picture }) }; };
   const line = (r, q) => r.team ? r.id + '-' + q.id : q.id;
   const put = (r, m) => { r.chat.push(m); if (here(r)) bubble(m); touch(r); return m; }; hooks.put = put; hooks.seek = seeking;
   /** One go at the brain: q answers in r's chat. Gives back what he said. */
@@ -54,8 +56,8 @@ if (real) {
       else if (a.choose) { calm(); const f = moods(a.choose); r.last = bareText(a.choose); put(r, ['ask', r.last, (a.options || []).map(String).slice(0, 4), null, by || null]); if (!here(r)) r.fresh = true; f[0] ? face.feel(f[0]) : face.actor.play('nod'); out.push(r.last); }
       else if (a.bye) { if (guest?.r === q) bye(r, q); } else if (a.call) calls.push(a); else if (a.browse) trips.push(String(a.browse));
     };
-    const tell = new shell.Channel(); tell.onmessage = on;
-    try { await ask('turn', { id: line(r, q), wish: { ...(what.wish || wish(r, q)), ...more }, text: what.text || '', voice: what.voice || [], picture: what.picture || '', tell }); await wait(.03); }
+    const w = { ...(what.wish || wish(r, q)), ...more }, tell = new shell.Channel(); let mute = false; tell.onmessage = a => { if (a.raw === undefined) return on(a); const did = MIND.acts(a.raw, w); mute = !did.length; did.forEach(on); };
+    try { await ask('turn', { id: line(r, q), wish: forMine(w, what), text: what.text || '', voice: what.voice || [], picture: what.picture || '', tell }); await wait(.03); if (mute && r.token === token) throw 'Your model said nothing I can use. Try another one in settings.'; }
     finally { if (list3) list3.look = null; if (r.token === token) { calm(); busy(r, false); } }
     if (r.token === token) for (const c of calls.slice(0, 2)) if (r.token) await called(r, q, c, (what.deep || 0) + 1);
     if (trips[0] && window.WebDoor && r.token === token) {
@@ -190,12 +192,43 @@ if (real) {
   $('#vault form').onsubmit = async e => { e.preventDefault(); if ($('#lock').hidden) { adding(true); return $('#vsite').focus(); } const d = { site: $('#vsite').value.trim(), user: $('#vuser').value.trim(), secret: $('#vpass').value }; try { const L = await vault('add', d); adding(false); safe(L); hero.r.actor.play('nod'); } catch (e) { out2(e); } };
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'vault') leaveVault(); });
 
+  // ---- settings: who does the thinking, and with whose key. A key goes in, and never comes back out
+  let pick2 = null, found = null; const NAME = { 'openrouter.ai': 'OpenRouter', 'api.openai.com': 'OpenAI', 'api.anthropic.com': 'Anthropic', 'generativelanguage.googleapis.com': 'Google', 'api.x.ai': 'xAI', 'api.groq.com': 'Groq' }, whose2 = u => NAME[hostOf(u)] || hostOf(u) || 'them';
+  const say3 = (t, mood) => { $('#setsay').textContent = t; if (mood) hero.r.feel(mood); seat(); };
+  const models = () => { const v = $('#omodel').value.trim().toLowerCase(), hit = (found?.models || []).filter(m => m.toLowerCase().includes(v)).slice(0, 60); $('#models').replaceChildren(...hit.map(m => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option'); b.textContent = m; b.setAttribute('aria-selected', pick2.model === m); b.onclick = () => { pick2.model = m; models(); ready3(); }; return b; })); $('#models').hidden = !hit.length; $('#omodel').hidden = (found?.models.length || 0) < 7; seat(); };
+  const same3 = () => pick2.on === own.on && (pick2.on === 'rocks' || (!$('#okey').value && (!found || (found.url === own.url && pick2.model === own.model)) && $('#ourl').value.trim() === (own.on === 'computer' ? own.url : ''))) && !$('#ogoogle').value;
+  const needs = () => pick2.on !== 'rocks' && !found && !(same3() || (pick2.on === own.on && !$('#okey').value && $('#ogoogle').value));
+  const ready3 = () => { const b = $('#keepset'); b.textContent = needs() ? (pick2.on === 'computer' ? 'Look for it' : 'Check my key') : same3() ? 'Done' : 'Save'; b.disabled = needs() ? !($('#okey').value.trim() || $('#ourl').value.trim()) : !!found && !pick2.model; };
+  const settings = () => {
+    const { on } = pick2, k = $('#okey'), u = $('#ourl'); all('#who2 button').forEach(b => b.setAttribute('aria-checked', b.dataset.on === on)); $('#own').hidden = on === 'rocks'; k.hidden = on === 'computer'; u.hidden = on === 'key' && !pick2.other;
+    k.placeholder = own.on === 'key' && own.key ? 'Your key is saved' : 'Paste your key'; u.placeholder = on === 'computer' ? 'Its address, like 192.168.1.20' : 'Its address, https://'; $('#ogoogle').placeholder = own.google ? 'Your Google key is saved' : 'Your own Google key, for voice';
+    say3(on === 'rocks' ? 'We do the thinking. It costs you nothing.' : on === own.on && own.model ? own.model : on === 'key' ? 'OpenRouter, OpenAI, Anthropic, Google and more.' : 'Works with Ollama and LM Studio.');
+    $('#where3').textContent = (on === 'rocks' ? 'Your chats are saved on this device. To answer, your Rocks send them to OpenRouter and Meta.' : on === 'key' ? 'Your chats go straight from this device to whoever the key is from. The key stays here.' : 'Your chats go straight to your computer and nowhere else.') + " Voice and Rocky Browser go to Google's Gemini, which may learn from them."; models(); ready3();
+  };
+  const choice = on => { pick2 = { on, model: on === own.on ? own.model : '' }; found = null; $('#okey').value = $('#omodel').value = ''; $('#ourl').value = on === 'computer' && own.on === 'computer' ? own.url : ''; settings(); };
+  $('#toset').onclick = async () => { try { own = await ask('mine') || own; } catch {} $('#ogoogle').value = ''; go('set'); choice(own.on); };
+  const leaveSet = () => { all('#set input').forEach(i => { i.value = ''; i.blur(); }); you(); go('you'); if (hero.r.actor.name === 'away') hero.r.actor.play('idle'); }; $('#unset').onclick = leaveSet;
+  all('#who2 button').forEach(b => { b.onclick = () => { hero.r.look = { rocks: [-.5, .4], key: [0, .5], computer: [.5, .4] }[b.dataset.on]; after(.7, () => hero.r.look = null); choice(b.dataset.on); }; });
+  all('#okey,#ourl,#ogoogle').forEach(i => { i.oninput = () => { if (i.id !== 'ogoogle' && found) { found = null; pick2.model = ''; models(); } ready3(); }; i.onfocus = () => { type(true); hero.r.actor.play(i.type === 'password' ? 'away' : 'idle'); }; i.onblur = () => { type(false); if (hero.r.actor.name === 'away') hero.r.actor.play('idle'); }; });
+  $('#omodel').oninput = models; $('#omodel').onfocus = () => type(true); $('#omodel').onblur = () => type(false);
+  $('#set form').onsubmit = async e => {
+    e.preventDefault(); const b = $('#keepset'); if (b.disabled) return; if (same3()) return leaveSet(); b.disabled = true; const key = $('#okey').value.trim(), google = $('#ogoogle').value.trim(), mine = pick2;
+    try {
+      if (needs()) {
+        all('#set input').forEach(i => i.blur()); b.textContent = 'Looking'; hero.r.actor.play('search'); const back = await ask('find', { at: $('#ourl').value, key }); if (pick2 !== mine) return; found = back; hero.r.actor.play('idle');
+        if (found.models.length === 1) pick2.model = found.models[0]; $('#omodel').value = ''; models(); say3(pick2.on === 'computer' ? `Found it. ${found.models.length === 1 ? 'One model.' : 'Which one?'}` : `It's from ${whose2(found.url)}. Which model?`, 'happy');
+      } else { own = await ask('choose', { own: { on: pick2.on, ...(pick2.on !== 'rocks' && { url: found?.url || own.url, model: pick2.model, key }), ...(google && { google }) } }); $('#okey').value = $('#ogoogle').value = ''; hero.r.feel('nod'); leaveSet(); return; }
+    } catch (e) { if (pick2 !== mine) return; if (hero.r.actor.name === 'search') hero.r.actor.play('idle'); if (/address/.test(String(e))) { pick2.other = true; $('#ourl').hidden = false; } say3(e === 'offline' ? 'No wifi, or nobody at that address.' : String(e), 'confused'); }
+    ready3();
+  };
+
   // ---- the back button and the edges of the screen. The Android side calls these
-  const back = () => { if (document.querySelector('.pop.on')) return shutPops(); if (screen === 'home') return $('#home').classList.contains('find') && seek(false); ({ make: () => $('#undo').click(), team: () => $('#alone').click(), chat: () => $('#leave').click(), page: () => $('#shut').click(), soul: () => $('#unsoul').click(), web: webBack, you: () => $('#home2').click(), vault: () => $('#unvault').click(), off: () => $('#flee').click() })[screen]?.(); };
+  const back = () => { if (document.querySelector('.pop.on')) return shutPops(); if (screen === 'home') return $('#home').classList.contains('find') && seek(false); ({ make: () => $('#undo').click(), team: () => $('#alone').click(), chat: () => $('#leave').click(), page: () => $('#shut').click(), soul: () => $('#unsoul').click(), web: webBack, you: () => $('#home2').click(), set: () => $('#unset').click(), vault: () => $('#unvault').click(), off: () => $('#flee').click() })[screen]?.(); };
   addEventListener('popstate', () => { back(); if (screen !== 'home' && screen !== 'in') history.pushState({ deep: 1 }, ''); });
   window.Edges = (t, b, keys) => { edge.top = t; edge.bot = keys ? 0 : b; document.documentElement.style.setProperty('--top', t + 'px'); document.documentElement.style.setProperty('--bot', edge.bot + 'px'); if (!keys && body.classList.contains('typing')) document.activeElement?.blur(); seat(); if (screen === 'chat') log.scrollTop = 1e6; };
   if (window.EDGES) Edges(...window.EDGES);
 
+  ask('mine').then(o => { if (o) own = o; }).catch(() => {});
   ask('start').then(({ me: user, all }) => {
     me.user = user; if (all?.rocks?.length) { know.notes = all.notes || []; web.lately = all.web || []; unpack(all); }
     rocks.forEach(r => r.id ||= newId()); initial(); if (user && rocks[0]?.at) { $('#app').animate([{ opacity: 0 }, { opacity: 1 }], 200); return home(); } if (user) { pebble.at = 0; } go('in'); intro(); if (user) after(7.1, welcome);

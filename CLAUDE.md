@@ -14,9 +14,12 @@ Agent platform prototype: a flat round character and the "Make a Rock" flow. Ful
 - Talking brain (`talk.ts`, through OpenRouter), next one only when the one before fails: `meta/muse-ember-1.1`, `deepseek/deepseek-v4.1-flash-1214`, `particle-ai/particle-1:free`. No Gemini, Gemma or gpt-oss for talking.
 - Gemini Live (`door.ts`) does three jobs only: ears (voice notes), voice (reading out loud) and the hands in Rocky Browser. Chain: `gemini-3.8-live`, `gemini-3.1-flash-live-preview`, `gemini-live-1`, `gemini-2.5-flash-native-audio-preview-12-2025`, `gemini-4-live`. The old talking path in `door.ts` stays for older apps.
 - Money: our server stops at `ROCKS_DAILY_DOLLARS` a day (1 when not set), and `max_price` keeps expensive hosts out.
-- Hidden marks in his answer become acts on the server: mood, laugh, remember, soul, ask, call, browse. They are listed in `talk.ts`.
+- Hidden marks in his answer become acts on the server: mood, laugh, remember, soul, ask, call, browse, bye. They are listed in `mind.js`, which the server and the app both use. Sounds for his voice (`[[sigh]]`, `SOUNDS`) stay hidden and only the voice gets them.
 - Soul (one per Rock, short lines he can add to) and Memory (shared by all Rocks) are cards on his page. Chats keep 4000 messages and the whole chat goes with every message.
 - Rocky Browser: `Browser.kt` (a second web view with no way into the app), `design/web.js` (its screens and the rules), `design/hands.js` (runs inside websites). One Rock at a time, you can always take over. Paying, sending, deleting and signing in ask first, checked in code (`RISK`), and password and card fields are only for the person.
+- A called Rock stays and chats (`visiting`, `with`) until he says `[[bye]]`, and never leaves while a voice is talking. In teams and visits they answer each other at most `YAP` times.
+- Settings: thinking by us, by your own key, or by a model on your own computer (`app/engine/src/own.rs`). With your own, the chat never touches our server. Keys stay on the device and the page never gets one back. Your own Google key is for voice, ears and hands.
+- Speed: a Rock is only drawn again when he looks different (`key` in `app.html`), and only when he is on screen.
 - Live models answer in audio, so everything they do goes through tools.
 - Pictures go to the talking brain inside the message.
 - Platforms, in order: Android, Windows, Mac, Linux.

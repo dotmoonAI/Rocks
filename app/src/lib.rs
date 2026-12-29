@@ -39,6 +39,14 @@ fn did(rocks: Rocks, id: String, call: String, how: String) { rocks.did(&id, cal
 #[tauri::command]
 fn stop(rocks: Rocks, id: String) { rocks.stop(&id) }
 
+/// Your own brain. The page can put a key in, but never gets one out.
+#[tauri::command]
+fn mine(rocks: Rocks) -> Value { rocks.mine() }
+#[tauri::command]
+async fn find(rocks: Rocks<'_>, at: String, key: String) -> Result<Value, String> { rocks.find(&at, &key).await }
+#[tauri::command]
+fn choose(rocks: Rocks, own: Value) -> Result<Value, String> { rocks.choose(&own) }
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -46,7 +54,7 @@ pub fn run() {
         .setup(|app| { let folder = app.path().app_data_dir()?;
             // The tests build it against a pretend server. The app we ship only knows the real one.
             app.manage(Arc::new(match option_env!("ROCKS_TEST_SERVER") { Some(at) if cfg!(debug_assertions) => Engine::at(at, folder, 53682), _ => Engine::new(folder) })); Ok(()) })
-        .invoke_handler(tauri::generate_handler![start, save, sign_in, never_mind, sign_out, warm, turn, hands, did, stop])
+        .invoke_handler(tauri::generate_handler![start, save, sign_in, never_mind, sign_out, warm, turn, hands, did, stop, mine, find, choose])
         .run(tauri::generate_context!())
         .expect("Rocks could not start");
 }

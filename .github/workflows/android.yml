@@ -2,7 +2,7 @@ name: Android
 on:
   push:
     branches: [main]
-    paths: ['app/**', 'design/**', 'index.html', 'names.js', 'models.js', '.github/workflows/android.yml']
+    paths: ['app/**', 'design/**', 'index.html', 'names.js', 'models.js', 'supabase/functions/rocks/mind.js', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: read

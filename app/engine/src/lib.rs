@@ -2,6 +2,7 @@
 mod brain;
 mod door;
 mod line;
+mod own;
 pub use brain::{Act, Say};
 
 use serde_json::{json, Value};
@@ -19,6 +20,10 @@ struct Session { access: String, refresh: String, until: Instant }
 
 pub struct Engine {
     http: reqwest::Client,
+    /// For your own keys: it never follows a redirect, so a key cannot end up somewhere else.
+    plain: reqwest::Client,
+    google: String,
+    own: Quick<Option<Value>>,
     server: String,
     folder: PathBuf,
     port: u16,
@@ -37,7 +42,9 @@ impl Engine {
     pub fn at(server: &str, folder: impl AsRef<Path>, port: u16) -> Self {
         let _ = std::fs::create_dir_all(&folder);
         let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(8)).timeout(Duration::from_secs(20)).pool_idle_timeout(Duration::from_secs(90)).build().unwrap_or_default();
-        Self { http, server: server.into(), folder: folder.as_ref().into(), port, session: Default::default(), waiting: Default::default(), lines: Default::default(), tired: Default::default(), woken: Default::default() }
+        let plain = reqwest::Client::builder().connect_timeout(Duration::from_secs(4)).redirect(reqwest::redirect::Policy::none()).pool_idle_timeout(Duration::from_secs(90)).build().unwrap_or_default();
+        let google = if server == SERVER { "https://generativelanguage.googleapis.com" } else { server }.into();      // the tests have a pretend Google too
+        Self { http, plain, google, own: Default::default(), server: server.into(), folder: folder.as_ref().into(), port, session: Default::default(), waiting: Default::default(), lines: Default::default(), tired: Default::default(), woken: Default::default() }
     }
 
     // ---------- saved chats, only on this device ----------
@@ -112,7 +119,7 @@ impl Engine {
     pub fn never_mind(&self) { self.waiting.lock().unwrap().notify_one(); }
 
     pub async fn sign_out(&self) {
-        let _ = std::fs::remove_file(self.folder.join("session"));
+        let _ = std::fs::remove_file(self.folder.join("session")); self.forget();
         self.lines.lock().unwrap().clear();
         if let Some(s) = self.session.lock().await.take() {
             let _ = self.http.post(format!("{}/auth/v1/logout?scope=local", self.server)).header("apikey", KEY).bearer_auth(s.access).send().await;
