@@ -64,7 +64,7 @@ class Update(private val home: MainActivity, private val page: WebView) {
       desk.mySessions.forEach { try { desk.abandonSession(it.sessionId) } catch (e: Exception) { } }
       val wish = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
         setAppPackageName(home.packageName); setSize(file.length())
-        if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)   // your tap was the yes. Android still asks the first time
+        if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)   // your tap was the yes, so Android 12 and up does not ask again
       }
       desk.openSession(desk.createSession(wish)).use { s ->
         s.openWrite("rocks", 0, file.length()).use { out -> file.inputStream().use { it.copyTo(out) }; s.fsync(out) }
