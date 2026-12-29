@@ -298,8 +298,8 @@ const intro = () => {
 };
 const bodies = () => [...pile, ...(story.white ? [story.white] : [])];
 const physics = dt => {
-  const w = W(), h = H(), k = Math.min(w / 360, 1.25), floor = h - ($('#in').classList.contains('pick') ? 118 : 22), n = 6, s = dt / n;
-  story.floor = story.floor === undefined ? floor : story.floor + (floor - story.floor) * (1 - Math.exp(-dt * 7));
+  const w = W(), h = H(), floor = h - ($('#in').classList.contains('pick') ? 118 : 22), n = 6, s = dt / n;
+  story.floor = story.floor === undefined ? floor : story.floor + (floor - story.floor) * (1 - Math.exp(-dt * 7)); const k = clamp(Math.min(w / 360, (story.floor - 56) / 450), .55, 1.25);   // with the keyboard up they squeeze in
   for (const o of pile) if (!o.on && clock >= story.drop + o.t) { o.on = true; o.R = o.R0 * k; o.side = o.R * (o.r.gear.hat ? 1.3 : o.r.gear.glasses ? 1.14 : 1) + 6; o.x = clamp(o.x0 * w / 360, o.side, w - o.side); o.y = -o.R - 20; o.vy = 120; }
   const L = bodies().filter(o => o.on); L.forEach(o => { o.R = o.R0 * k; o.px = o.x; });
   for (let q = 0; q < n; q++) {
