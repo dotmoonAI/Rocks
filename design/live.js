@@ -1,0 +1,172 @@
+// The real app: signing in, real answers, voices, photos, and chats that stay. Runs only inside the app (or a test with window.FAKE).
+if (real) {
+  const ask = (cmd, args) => shell.invoke(cmd, args), wait = s => new Promise(f => setTimeout(f, s * 1000)), here = r => hero.r === r && screen === 'chat';
+  const me = { user: null, notes: [] }, newId = () => crypto.randomUUID().slice(0, 8), solo = () => rocks.filter(r => !r.team), wear = r => Object.fromEntries(Object.keys(GEAR).map(k => [k, !!r.gear[k]]));
+
+  // ---- saving: a moment after anything changes, and right away when the app goes to the back
+  let due = null; const pack = r => ({ id: r.id, name: r.name, last: r.last, at: r.at, fresh: !!r.fresh, always: !!r.always, chat: r.chat.slice(-300).map(m => m.slice(0, 8)), ...(r.team ? { crew: r.m.map(q => q.of.id) } : { colour: r.body, wear: wear(r), voice: voiceOf(r) }) });
+  const saveNow = () => { if (!due) return; clearTimeout(due); due = null; ask('save', { all: { v: 1, notes: me.notes, rocks: rocks.map(pack) } }).catch(() => {}); }, save = () => { clearTimeout(due); due = setTimeout(saveNow, 300); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { saveNow(); hush2(); } });
+  const unpack = d => {
+    const made = (d.rocks || []).filter(q => !q.crew).map(q => { const r = new Rock(q.name, q.colour, { id: q.id, last: q.last, at: undefined, fresh: q.fresh, always: q.always, voice: q.voice, chat: q.chat || [] }); r.at = q.at; Object.assign(r.gear, q.wear); return r; }), by = id => made.find(r => r.id === id);
+    rocks.length = 0; for (const q of d.rocks || []) { if (!q.crew) { rocks.push(by(q.id)); continue; } const m = q.crew.map(by).filter(Boolean); if (m.length) rocks.push(new Team(q.name, m, { id: q.id, last: q.last, at: q.at, fresh: q.fresh, always: q.always, chat: q.chat || [] })); }
+  };
+  hooks.times = () => { const now = Date.now(); rocks.forEach(r => { const a = r.at || now, s = (now - a) / 1000; r.when = s < 60 ? 'now' : new Date(a).toDateString() === new Date().toDateString() ? new Date(a).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : s < 6 * 86400 ? new Date(a).toLocaleDateString([], { weekday: 'short' }) : new Date(a).toLocaleDateString([], { day: 'numeric', month: 'short' }); }); rocks.sort((a, b) => (b.at || 0) - (a.at || 0)); };
+  const touch = r => { r.at = Date.now(); save(); }; hooks.changed = r => { rocks.filter(t => t.team).forEach(t => { const i = t.m.findIndex(q => q.of === r); if (i >= 0) { const m = t.m.map(q => q.of); t.m = []; m.forEach(q => t.add(q)); } }); save(); };
+
+  // ---- signing in
+  const gate = $('#in').classList; let trying = 0;
+  const hold = t => { $('#hold p').textContent = t; gate.add('hold'); }, signIn = async (how, email = '') => {
+    const n = ++trying; hold(how === 'email' ? 'Check your email.\nOpen the link on this phone.' : 'Finish in your browser.'); $('#hold p').style.whiteSpace = 'pre-line'; pebble.look = [.2, -.4]; $('#hold button').textContent = 'Cancel';
+    try { me.user = await ask('sign_in', { how, email }); if (n !== trying) return; pebble.look = null; gate.remove('hold', 'mail'); welcome(); }
+    catch (e) { if (n !== trying || e === 'stopped') return; pebble.look = null; pebble.feel('confused'); hold(e === 'offline' ? "No wifi. Try again when it's back." : String(e)); $('#hold button').textContent = 'OK'; }
+  };
+  hooks.signIn = how => { if (how !== 'email') return signIn(how); gate.add('mail'); $('#addr').focus(); };
+  $('#mail').onsubmit = e => { e.preventDefault(); const v = $('#addr').value.trim(); if (!/^\S+@\S+\.\S+$/.test(v)) { pebble.feel('confused'); return $('#addr').focus(); } $('#addr').blur(); signIn('email', v); };
+  $('#hold button').onclick = () => { trying++; ask('never_mind'); gate.remove('hold', 'mail'); pebble.look = null; };
+  const initial = () => { $('#me').textContent = (me.user?.name || me.user?.email || 'R')[0].toUpperCase(); };
+  const welcome = () => { initial(); const first = rocks[0] === pebble && !pebble.chat.length; if (first) { pebble.id ||= newId(); pebble.at = Date.now(); pebble.last = "Hey. I'm Pebble."; pebble.fresh = true; pebble.chat = [['day', Date.now()], ['his', "Hey. I'm Pebble. What are we making?", null, null, null, 0, null, 'happy']]; save(); } rocks[0] === pebble ? enter() : home(); };
+  const home = () => { gate.remove('on', 'up', 'ready'); list(true); go('home'); hero.hide = true; };
+  const leaveAll = () => location.reload();
+
+  // ---- talking
+  const said2 = m => m[0] === 'ask' ? m[1] + ' (' + m[2].join(' / ') + ')' : (m[6] ? '[a picture] ' : '') + m[1];
+  const record = (r, own) => r.chat.filter(m => m[1] && ['his', 'mine', 'ask'].includes(m[0])).slice(-30).flatMap(m => m[0] === 'mine' ? [{ who: 'Them', text: said2(m) }] : [{ who: m[4] || own, text: said2(m) }, ...(m[3] ? [{ who: 'Them', text: m[3] }] : [])]);
+  const marked = (q, v) => rocks.flatMap(r => r.chat.filter(m => m[0] === 'his' && m[5] === v && (r === q || m[4] === q.name)).map(m => m[1].slice(0, 300))).slice(-8);
+  const wish = (r, q, more) => ({ rock: q.name, team: (r.team ? r.m.map(m => m.of) : solo()).filter(m => m !== q).map(m => m.name).slice(0, 30), notes: me.notes.map(n => n.slice(0, 200)).slice(-60), good: marked(q, 1), bad: marked(q, -1), chat: record(r, q.name), now: new Date().toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }), ...(r.team ? { about: `you are in the team chat "${r.name}" with ${r.m.map(m => m.name).join(', ')}. Say your part, and bring in the one who knows better` } : {}), ...more });
+  const line = (r, q) => r.team ? r.id + '-' + q.id : q.id, note = m => { const t = String(m || '').trim().slice(0, 200); if (!t || me.notes.some(n => n.toLowerCase() === t.toLowerCase())) return false; me.notes.push(t); me.notes = me.notes.slice(-80); return t; };
+  const put = (r, m) => { r.chat.push(m); if (here(r)) bubble(m); touch(r); return m; };
+  /** One go at the brain: q answers in r's chat. Gives back what he said. */
+  const turn = async (r, q, what, more) => {
+    const face = r.team ? r.m.find(m => m.of === q) : q, by = r.team || q !== r ? q.name : undefined, token = r.token = {}, out = [], calls = []; let first = true;
+    r.now = face; r.liveId = line(r, q); busy(r, true); face.look = null; if (face.actor.name !== 'think') face.actor.play('think');
+    const calm = () => { if (first) { first = false; if (face.actor.name === 'think') face.actor.play('idle'); } }, on = a => {
+      if (r.token !== token) return;
+      if (a.heard && what.mine) { what.mine[1] = a.heard; r.last = a.heard; if (what.mine.d) { what.mine.d.replaceChildren(); words(what.mine.d, a.heard); } save(); }
+      else if (a.remember) { if (note(a.remember)) put(r, ['did', 'Remembered']); }
+      else if (a.reply) { calm(); reply(r, a.reply, null, by); out.push(bareText(a.reply)); touch(r); }
+      else if (a.choose) { calm(); const f = moods(a.choose); r.last = bareText(a.choose); put(r, ['ask', r.last, (a.options || []).map(String).slice(0, 4), null, by || null]); if (!here(r)) r.fresh = true; f[0] ? face.feel(f[0]) : face.actor.play('nod'); out.push(r.last); }
+      else if (a.call) calls.push(a);
+    };
+    const tell = new shell.Channel(); tell.onmessage = on;
+    try { await ask('turn', { id: line(r, q), wish: what.wish || wish(r, q, more), text: what.text || '', voice: what.voice || [], picture: what.picture || '', tell }); await wait(.03); }
+    finally { if (r.token === token) { calm(); busy(r, false); } }
+    for (const c of calls.slice(0, 2)) if (r.token === token) await called(r, q, c);
+    return out.join('\n');
+  };
+  /** Somebody else rolls in, answers, and rolls out. */
+  const called = async (r, q, c) => {
+    const name = String(c.call || '').replace(/^@/, '').toLowerCase(), g = (r.team ? r.m.map(m => m.of) : solo()).find(x => x !== q && x.name.toLowerCase() === name); if (!g) return;
+    if (!r.team) come(r, g, () => {}); const w = wish(r, g, { called: q.name }), text = `${q.name} asks you: ${c.message}`; busy(r, true); await wait(r.team ? .5 : 1.6); if (!here(r)) guest = null;
+    let how = 'He could not come.'; try { how = await turn(r, g, { text, wish: w }) || how; } finally { bye(r, g); } r.missed = [...(r.missed || []), `${g.name} said: ${how}`]; ask('called', { id: line(r, q), wish: wish(r, q), call: String(c.id), said: `${g.name} answered them in the chat: ${how}` }).catch(() => {});
+  };
+  const bye = (r, g) => after(2, () => { if (guest?.r === g) { r.actor.play('nod'); leave(r); } });
+  const lead = (r, t) => { if (!r.team) return r; const own = r.m.map(m => m.of), low = t.toLowerCase(), last = r.chat.findLast(m => m[4])?.[4]; return own.find(q => low.includes(q.name.toLowerCase())) || own.find(q => q.name === last) || own[0]; };
+  const run = async (r, what) => {
+    r.pending = what; const late = r.missed; try {
+      if (late?.length && !what.voice) { what = { ...what, text: `(While you waited: ${late.join(' ')})\n${what.text}` }; r.missed = null; }
+      if (what.to && !r.team) { come(r, what.to, () => {}); await wait(1.5); const t = await turn(r, what.to, { ...what, wish: { ...what.wish, called: r.name } }); r.missed = [`they asked ${what.to.name}: "${what.text}" and ${what.to.name} said: "${t}"`]; bye(r, what.to); }
+      else await turn(r, what.to || lead(r, what.text || ''), what);
+      r.pending = null; touch(r);
+    } catch (e) {
+      if (guest) leave(r); if (e === 'stopped') { r.pending = null; return; } if (e === 'signed out') { ask('sign_out').finally(leaveAll); return; }
+      if (e === 'offline') { if (here(r)) offline(r); return lookout(); }
+      (r.now || r).feel('awkward'); const m = ['oops', String(e).slice(0, 160)]; if (here(r)) bubble(m); r.last = m[1];
+    }
+  };
+  hooks.again = d => { d.remove(); const r = hero.r; if (r.pending && !r.busy) run(r, r.pending); };
+  hooks.chose = (r, o) => { const q = r.team ? r.m.map(m => m.of).find(x => x.name === r.chat.findLast(m => m[0] === 'ask')?.[4]) : null; r.last = o; touch(r); after(.5, () => run(r, { text: o, to: q || undefined })); };
+  hooks.said = r => touch(r); hooks.marked = r => { save(); };
+  hooks.born = r => { r.id = newId(); r.chat = [['day', Date.now()]]; touch(r); talk(r); after(.7, async () => { let ok = false; const count = r.chat.length; try { await turn(r, r, { text: '(You were just made, this very second. In one short line, say hi the way only you would, and ask what they want to do. Use reply.)' }); ok = r.chat.length > count; } catch {} if (!ok) reply(r, `[[>>happy]] Hey. I'm ${r.name}. What are we making?`); }); };
+  hooks.send = () => {
+    const r = hero.r; if (r.busy) { r.token = null; ask('stop', { id: r.liveId }); if (guest) ask('stop', { id: guest.r.id }); busy(r, false); r.now?.actor.play('no'); if (guest) after(.5, () => leave(r)); r.pending = null; return; }
+    if (rec) return stopMic(true); const typed = $('#text').value.trim(), q = to, t = q ? '@' + q.name + ' ' + typed : typed, f = held; if (!typed && !f && !q) return;
+    $('#text').value = ''; clearTo(); hold2(null); $('#say').classList.remove('can'); push(r, { t, typed, q, f });
+  };
+  const push = (r, { t, typed, q, f, voice, len }) => {
+    if (!r.chat.length || Date.now() - (r.at || 0) > 36e5) put(r, ['day', Date.now()]);
+    const named2 = q || (!r.team && solo().find(x => x !== r && t?.includes('@' + x.name))) || undefined, w = wish(r, named2 || lead(r, t || ''));                  // before the new message goes in: the record is only what came before
+    const mine = put(r, ['mine', voice ? 'Voice, ' + len : f?.text !== undefined ? f.name + (t ? '\n' + t : '') : t || '', null, null, null, 0, f?.small || null]); r.last = mine[1] || 'Photo'; r.look = [.5, -.15]; after(.5, () => r.look = null);
+    run(r, { mine, voice, wish: w, to: r.team ? (q ? (q.of || q) : undefined) : named2, text: voice ? '' : f?.text !== undefined ? `The file "${f.name}":\n\`\`\`\n${f.text}\n\`\`\`\n${typed || 'Take a look.'}` : typed || t || 'Look at this picture.', picture: f?.big || '' });
+  };
+  hooks.warm = () => { const r = hero.r; if (r.busy || !r.id) return; const q = lead(r, ''); ask('warm', { id: line(r, q), wish: wish(r, q) }).catch(() => {}); };
+
+  // ---- a photo or a file, waiting above the message
+  let held = null; hooks.holding = () => held;
+  const hold2 = f => { held = f; const s = $('#shot'); s.classList.toggle('on', !!f); s.replaceChildren(); $('#say').classList.toggle('can', !!f || !!$('#text').value.trim() || !!to); if (!f) return; if (f.small) { const i = new Image(); i.src = f.small; i.alt = ''; s.append(i); } else { const n = document.createElement('span'); n.textContent = f.name; s.append(n); } const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Take it away'); x.innerHTML = '<i><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></i>'; x.onclick = () => hold2(null); s.append(x); s.animate([{ opacity: 0, transform: 'scale(.8) translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ease }); hero.r.feel('curious'); $('#text').focus(); };
+  const shrink = async (file, side, q) => { const b = await createImageBitmap(file), k = Math.min(1, side / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); };
+  const grumble = t => bubble(['did', t]);
+  $('#pic').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const [big, small] = await Promise.all([shrink(f, 1280, .84), shrink(f, 460, .74)]); hold2({ big: big.split(',')[1], small }); } catch { grumble("I can't open that picture."); } };
+  $('#doc').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const t = await f.text(); if (t.includes('\0')) return grumble('I can only read text files for now.'); if (t.length > 60000) grumble('That one is long. I read the first part.'); hold2({ name: f.name, text: t.slice(0, 60000) }); };
+
+  // ---- a voice note: 16 kHz, in small pieces
+  let rec = null; const b64 = a => { let s = ''; const u = new Uint8Array(a); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
+  hooks.mic = async () => {
+    if (rec) return stopMic(false); const r = hero.r; rec = { bits: [] }; const my = rec;
+    try {
+      my.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); if (rec !== my) return my.stream.getTracks().forEach(t => t.stop()); hooks.warm();
+      const c = my.ctx = new AudioContext(), url = URL.createObjectURL(new Blob(['registerProcessor("ear",class extends AudioWorkletProcessor{process(i){if(i[0][0])this.port.postMessage(i[0][0].slice());return true}})'], { type: 'text/javascript' })); await c.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+      const n = new AudioWorkletNode(c, 'ear'); n.port.onmessage = e => { my.bits.push(e.data); let m = 0; for (const v of e.data) m = Math.max(m, Math.abs(v)); my.loud = m; }; c.createMediaStreamSource(my.stream).connect(n); n.connect(c.destination); my.rate = c.sampleRate;
+      hear = clock; $('#mic').textContent = '0:00'; $('#say').classList.add('hear', 'can'); r.look = [.3, .3]; r.ears = true;
+    } catch { rec = null; my.stream?.getTracks().forEach(t => t.stop()); hush(); r.feel('confused'); grumble("I can't hear you. Let Rocks use the microphone."); }
+  };
+  const stopMic = keep => {
+    const my = rec, r = hero.r; rec = null; if (!my) return; const len = since(hear ?? clock), long = hear === null ? 0 : clock - hear; hush(); r.look = null; my.stream?.getTracks().forEach(t => t.stop()); my.ctx?.close(); if (!keep) return; if (long < .5) return r.feel('hmm');
+    const all = new Float32Array(my.bits.reduce((a, b) => a + b.length, 0)); let o = 0; for (const b of my.bits) { all.set(b, o); o += b.length; }
+    const k = my.rate / 16000, out = new Int16Array(Math.floor(all.length / k)); for (let i = 0; i < out.length; i++) { const a = Math.floor(i * k), b = Math.max(a + 1, Math.floor((i + 1) * k)); let s = 0; for (let j = a; j < b; j++) s += all[j] || 0; out[i] = clamp(s / (b - a), -1, 1) * 32767; }
+    const voice = []; for (let i = 0; i < out.length; i += 3200) voice.push(b64(out.slice(i, i + 3200).buffer)); push(r, { voice, len });
+  };
+
+  // ---- his voice
+  const tapes = new WeakMap(); let deck = null;
+  const player = () => { const c = new AudioContext({ sampleRate: 24000 }), a = c.createAnalyser(); a.fftSize = 512; a.connect(c.destination); return { c, a, at: 0, bin: new Float32Array(512) }; };
+  const playBit = (d, s) => { const raw = atob(s), n = raw.length >> 1, b = d.c.createBuffer(1, Math.max(1, n), 24000), f = b.getChannelData(0); for (let i = 0; i < n; i++) { let v = raw.charCodeAt(i * 2) | raw.charCodeAt(i * 2 + 1) << 8; f[i] = (v > 32767 ? v - 65536 : v) / 32768; } const q = d.c.createBufferSource(); q.buffer = b; q.connect(d.a); d.at = Math.max(d.at, d.c.currentTime + .06); q.start(d.at); d.at += b.duration; };
+  hooks.speak = async (m, r) => {
+    const d = deck = player(), mine = () => deck === d, words2 = m[1].replace(/```[\s\S]*?(```|$)/g, ' ').replace(/https?:\/\/\S+/g, ' ').trim().slice(0, 1500); d.c.resume(); if (!words2) return hush2();
+    const go2 = s => { if (!mine()) return; if (!speech.on) { speech.on = true; lit(m); } playBit(d, s); }, kept = tapes.get(m), v = voiceOf(r.of || r), end = () => { if (mine()) d.done = true; };
+    if (kept?.v === v) { kept.t.forEach(go2); return end(); }
+    const tape = [], tell = new shell.Channel(); tell.onmessage = a => { if (a.sound) { tape.push(a.sound); go2(a.sound); } if (a.end) tapes.set(m, { v, t: tape }); };
+    try { await ask('turn', { id: 'voice', wish: { read: true, rock: r.name, voice: v }, text: (m[7] ? `[${m[7]}] ` : '') + words2, voice: [], picture: '', tell }); await wait(.05); end(); } catch (e) { if (mine()) { hush2(); if (e !== 'stopped' && here(hero.r)) grumble(e === 'offline' ? 'No wifi, no voice.' : 'My voice is gone for a minute.'); } }
+  };
+  hooks.quiet = () => { const d = deck; deck = null; if (d) { d.c.close(); if (!d.done) ask('stop', { id: 'voice' }); } };
+  hooks.tick = () => {
+    const d = deck; if (d && speech.on) { d.a.getFloatTimeDomainData(d.bin); let s = 0; for (const v of d.bin) s += v * v; speech.r.level = clamp(Math.sqrt(s / 512) * 5); if (d.done && d.c.currentTime > d.at + .08) hush2(); }
+    if (rec && hear !== null) $('#mic').style.boxShadow = `0 0 0 ${clamp((rec.loud || 0) * 14, 0, 7)}px #ff5f5722`; else if ($('#mic').style.boxShadow) $('#mic').style.boxShadow = '';
+  };
+
+  // ---- no wifi: play, and the message goes out by itself when it's back
+  let looking = false; const lookout = async () => { if (looking) return; looking = true; for (;;) { await wait(4); if (!rocks.some(r => r.pending)) break; try { const r = rocks.find(r => r.pending), q = lead(r, ''); await ask('warm', { id: line(r, q), wish: wish(r, q) }); } catch (e) { if (e === 'offline') continue; } break; } looking = false; if (screen === 'off') online(); for (const r of rocks) if (r.pending) run(r, r.pending); };
+  addEventListener('online', () => screen === 'off' && ask('warm', { id: hero.r.id, wish: wish(hero.r, lead(hero.r, '')) }).catch(() => {}));
+
+  // ---- you
+  const X = '<svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>', you = () => {
+    $('#you h2 span').textContent = me.user?.name ? 'Hey, ' + me.user.name + '.' : 'Hey.'; $('#you h2 small').textContent = me.user?.email || ''; const k = $('#know'); k.hidden = !me.notes.length;
+    k.replaceChildren(...me.notes.slice().reverse().map(n => { const p = document.createElement('p'), t = document.createElement('span'), b = document.createElement('button'); t.textContent = n; b.innerHTML = X; b.setAttribute('aria-label', 'Forget this'); b.onclick = () => { me.notes = me.notes.filter(x => x !== n); save(); solo().forEach(r => ask('stop', { id: r.id })); hero.r.feel('hmm'); you(); seat(); }; p.append(t, b); return p; }));
+  };
+  const grow = r => { const [x, y] = r.cv?.isConnected ? rowSpot(r) : [W() / 2, H() * .4]; hero.r = r; Object.assign(hero, { x, y, R: rowR(r), vx: 0, vy: 0, vR: 0, hide: false }); }, shrink2 = r => { list(); go('home'); if (rocks.includes(r)) { const [x, y] = rowSpot(r); Object.assign(hero, { tx: x, ty: y, tR: rowR(r) }); } else hero.tR = 0; after(.8, () => { if (screen === 'home') hero.hide = true; }); };
+  hooks.me = () => { const r = solo()[0]; grow(r); you(); go('you'); r.feel('happy'); }; $('#home2').onclick = () => shrink2(hero.r); $('#playnow').onclick = () => { offline(hero.r); body.classList.remove('nowifi'); $('#off h2').firstChild.data = 'Ready?'; $('#off h2 small').textContent = 'Tap to hop'; };
+  let sure = 0; $('#signout').onclick = e => { if (clock - sure > 4) { sure = clock; e.target.textContent = 'Really?'; hero.r.feel('worried'); return after(4, () => e.target.textContent = 'Sign out'); } save(); saveNow(); ask('sign_out').finally(leaveAll); };
+  const calmOff = offline; hooks.went = to => { if (to === 'off' && rocks.some(r => r.pending)) { $('#off h2').firstChild.data = 'No wifi.'; $('#off h2 small').textContent = "He's bored."; } if (to !== 'chat') { hush2(); if (rec) stopMic(false); } if (to !== 'home' && to !== 'in' && !history.state?.deep) history.pushState({ deep: 1 }, ''); };
+  $('#bye').onclick = e => { const r = hero.r; if (e.target.textContent !== 'Really?') { e.target.textContent = 'Really?'; return r.feel('cry'); } r.token = null; ask('stop', { id: r.id }); rocks.splice(rocks.indexOf(r), 1); rocks.filter(t => t.team).forEach(t => { t.m = t.m.filter(m => m.of !== r); }); for (let i = rocks.length; i--;) if (rocks[i].team && !rocks[i].m.length) rocks.splice(i, 1); if (!solo().length) { const p = bare(new Rock('Pebble', '#ffffff', { id: newId() })); p.last = 'Just us now.'; p.at = Date.now(); rocks.push(p); } save(); hero.r = r; shrink2(r); };
+
+  // ---- a team chat: pick up to four
+  const crewUp = t => { let live = t; if (!t) { live = new Team('', [], {}); live.live = true; hero.r = live; Object.assign(hero, { x: W() / 2, y: H() * .35, R: 0, vx: 0, vy: 0, vR: 0, hide: false }); } live.live = true; $('#crewname').value = t?.name || ''; $('#gather').textContent = t ? 'Done' : 'Start';
+    const press = () => { all('#join button').forEach(b => b.setAttribute('aria-pressed', live.m.some(m => m.of === b.r))); $('#gather').disabled = live.m.length < 2; };
+    $('#join').replaceChildren(...solo().map(r => { const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('span'); b.type = 'button'; n.textContent = r.name; b.append(c, n); b.r = r; r.jc = c; b.onclick = () => { const i = live.m.findIndex(m => m.of === r); if (i >= 0) live.m.splice(i, 1); else if (live.m.length < 4) { live.add(r); live.m.at(-1).actor.play('nod'); } else live.actor.play('no'); press(); }; return b; })); press(); go('team'); };
+  $('#crewup').onclick = () => { $('#name').blur(); crewUp(); }; hooks.team = t => crewUp(t); $('#crewname').onfocus = () => type(true); $('#crewname').onblur = () => type(false);
+  const quitCrew = () => { const t = hero.r; $('#crewname').blur(); if (rocks.includes(t)) { talk(t); go('chat'); save(); } else shrink2(t); }; $('#alone').onclick = () => { if (rocks.includes(hero.r) && hero.r.m.length < 2) return hero.r.actor.play('no'); quitCrew(); };
+  $('#team form').onsubmit = e => { e.preventDefault(); const t = hero.r; if (t.m.length < 2) return; t.name = $('#crewname').value.trim() || t.m.map(m => m.name.split(' ')[0]).join(', ').slice(0, 40); if (rocks.includes(t)) return quitCrew(); Object.assign(t, { id: newId(), chat: [['day', Date.now()]], last: 'We are here.' }); rocks.unshift(t); touch(t); $('#crewname').blur(); talk(t); go('chat'); t.actor.play('nod'); after(.8, () => { put(t, ['did', t.m.map(m => m.name).join(', ') + ' rolled in']); }); };
+  const oldTick = hooks.tick; hooks.tick = dt => { oldTick(dt); if (screen === 'team') all('#join button').forEach(b => { const r = b.r; r.step(dt); r.paint(r.jc, 70, 62, 35 + nudge(r) * .6, 33, (r.wide ? 15 : 19) * lerp(1, r.scale, .6)); }); };
+
+  // ---- the back button and the edges of the screen. The Android side calls these
+  const back = () => { if (document.querySelector('.pop.on')) return shutPops(); if (screen === 'home') return $('#home').classList.contains('find') && seek(false); ({ make: () => $('#undo').click(), team: () => $('#alone').click(), chat: () => $('#leave').click(), page: () => $('#shut').click(), you: () => $('#home2').click(), off: () => $('#flee').click() })[screen]?.(); };
+  addEventListener('popstate', () => { back(); if (screen !== 'home' && screen !== 'in') history.pushState({ deep: 1 }, ''); });
+  window.Edges = (t, b, keys) => { edge.top = t; edge.bot = keys ? 0 : b; document.documentElement.style.setProperty('--top', t + 'px'); document.documentElement.style.setProperty('--bot', edge.bot + 'px'); if (!keys && body.classList.contains('typing')) document.activeElement?.blur(); seat(); if (screen === 'chat') log.scrollTop = 1e6; };
+  if (window.EDGES) Edges(...window.EDGES);
+
+  ask('start').then(({ me: user, all }) => {
+    me.user = user; if (all?.rocks?.length) { me.notes = all.notes || []; unpack(all); }
+    rocks.forEach(r => r.id ||= newId()); initial(); if (user && rocks[0]?.at) { $('#app').animate([{ opacity: 0 }, { opacity: 1 }], 200); return home(); } if (user) { pebble.at = 0; } go('in'); intro(); if (user) after(7.1, welcome);
+  });
+  App.live = { me, pack, save: saveNow };
+}

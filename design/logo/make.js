@@ -29,9 +29,10 @@ const N = '#17171a', W = '#ffffff', pose = { yaw: .24, pitch: -.6, roll: 5 }, ar
 const svg = (inner, bg = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${bg}${inner}</svg>`, icon = svg(art, `<rect width="1024" height="1024" fill="${N}"/>`);
 (async () => {
   const out = (n, v) => fs.writeFileSync(path.join(__dirname, n), v);
-  out('icon.svg', icon); out('front.svg', svg(`<g transform="translate(512 512) scale(.76) translate(-512 -512)">${art}</g>`));   // front: Android cuts the icon into its own shape, so he stands further in
+  out('icon.svg', icon); out('front.svg', svg(`<g transform="translate(512 512) scale(.6667) translate(-512 -512)">${art}</g>`));   // front: Android cuts the icon into its own shape, so the middle two thirds are the logo
   const b = await chromium.launch(), shot = async (html, w, h, file, clear) => { const p = await b.newPage({ viewport: { width: w, height: h } }); await p.setContent(`<style>*{box-sizing:border-box}body{margin:0}svg{display:block;width:100%;height:100%}</style>` + html); await p.evaluate(() => document.fonts.ready); await p.screenshot({ path: path.join(__dirname, file), omitBackground: !!clear }); await p.close(); };
   await shot(`<div style="width:1024px;height:1024px">${icon}</div>`, 1024, 1024, 'icon.png');
+  await shot(`<div style="width:1024px;height:1024px">${fs.readFileSync(path.join(__dirname, 'front.svg'), 'utf8')}</div>`, 1024, 1024, 'front.png', true);
   const i = (s, r) => `<i style="display:block;flex:none;overflow:hidden;width:${s}px;height:${s}px;border-radius:${r}">${icon}</i>`;
   await shot(`<div style="background:#3f4654;height:560px;display:flex;align-items:center;justify-content:center;gap:44px">${i(420, '99px')}${i(200, '50%')}<div style="display:grid;gap:26px;justify-items:center">${i(96, '23px')}${i(56, '14px')}${i(28, '7px')}</div></div>`, 1000, 560, '../out/logo.png');
   await b.close();

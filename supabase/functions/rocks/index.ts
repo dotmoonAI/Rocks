@@ -7,7 +7,7 @@ import { door, type Wish } from './door.ts';
 
 const env = (n: string, or = '') => Deno.env.get(n) || or;
 // How many times a day one person can open a line. One line lasts a whole conversation, so this only stops a runaway.
-const LIMIT = Number(env('ROCKS_DAILY_LIMIT', '400'));
+const LIMIT = Number(env('ROCKS_DAILY_LIMIT', '600'));
 const secret = (() => { try { return Object.values(JSON.parse(env('SUPABASE_SECRET_KEYS', '{}')))[0] as string; } catch { return ''; } })() || env('SUPABASE_SERVICE_ROLE_KEY');
 const db = createClient(env('SUPABASE_URL'), secret, { auth: { persistSession: false, autoRefreshToken: false } });
 const no = (status: number, error: string, more = false) => Response.json({ error, more }, { status });
@@ -20,10 +20,10 @@ Deno.serve(async request => {
     const raw = await request.text(); if (raw.length > 200_000) return no(413, 'That is too much at once.');
     let wish: Wish; try { wish = JSON.parse(raw) ?? {}; } catch { return no(400, 'I could not read that.'); }
     const step = Math.max(0, Math.floor(Number(wish.step) || 0));
-    // Counting and opening at the same time saves a trip. A fallback is not their fault, so only the first try counts.
-    const [count, open] = await Promise.all([step ? null : db.rpc('app_spend', { person: data.claims.sub, which: 'rocks', ceiling: LIMIT }), door(step, wish)]);
-    if (count?.error) throw new Error(count.error.message);
-    if (count && count.data === null) return no(429, 'That is all for today. Back tomorrow.');
+    // Counting and opening at the same time saves a trip.
+    const [count, open] = await Promise.all([db.rpc('app_spend', { person: data.claims.sub, which: 'rocks', ceiling: LIMIT }), door(step, wish)]);
+    if (count.error) throw new Error(count.error.message);
+    if (count.data === null) return no(429, 'That is all for today. Back tomorrow.');
     if (open.status === 200) return Response.json(open);
     return open.status === 410 ? no(410, 'Everyone is asleep. Try again in a minute.') : open.status === 503 ? no(503, 'The Rocks server is missing its key.') : no(502, 'That did not work.', open.more);
   } catch (e) { console.error(e instanceof Error ? e.message : e); return no(500, 'That did not work. Try again.'); }

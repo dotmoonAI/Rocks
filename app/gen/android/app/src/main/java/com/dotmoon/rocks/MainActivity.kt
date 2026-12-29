@@ -1,0 +1,42 @@
+package com.dotmoon.rocks
+
+import android.graphics.Color
+import android.os.Bundle
+import android.webkit.WebView
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+
+class MainActivity : TauriActivity() {
+  private var page: WebView? = null
+  private var edges = "window.EDGES=[0,0,false]"
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    val clear = SystemBarStyle.dark(Color.TRANSPARENT)
+    enableEdgeToEdge(clear, clear)
+    super.onCreate(savedInstanceState)
+    // The page draws behind the bars, so it has to know where they are. The keyboard pushes everything up.
+    ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { view, insets ->
+      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+      val keys = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+      val dp = resources.displayMetrics.density
+      view.setPadding(bars.left, 0, bars.right, keys)
+      edges = "window.EDGES=[${bars.top / dp},${bars.bottom / dp},${keys > 0}];window.Edges&&Edges(...EDGES)"
+      tell()
+      WindowInsetsCompat.CONSUMED
+    }
+  }
+
+  override fun onWebViewCreate(webView: WebView) {
+    page = webView
+    webView.setBackgroundColor(Color.parseColor("#17171a"))
+    webView.overScrollMode = WebView.OVER_SCROLL_NEVER
+    webView.settings.textZoom = 100
+    webView.settings.mediaPlaybackRequiresUserGesture = false
+    // The page may still be loading when the bars are measured.
+    for (wait in longArrayOf(50, 300, 900, 2000)) webView.postDelayed({ tell() }, wait)
+  }
+
+  private fun tell() { page?.evaluateJavascript(edges, null) }
+}

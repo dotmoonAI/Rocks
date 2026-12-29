@@ -10,7 +10,7 @@ const keys = () => [...new Set([env('ROCK_KEY'), env('ROCK_KEY2')].filter(Boolea
 export const steps = () => MODELS.flatMap(model => keys().map(key => ({ model, key })));
 
 const cut = (v: unknown, n: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
-export type Wish = { step?: unknown; rock?: unknown; tag?: unknown; about?: unknown; team?: unknown; notes?: unknown; good?: unknown; bad?: unknown; read?: unknown; voice?: unknown; chat?: unknown; now?: unknown; called?: unknown };
+export type Wish = { step?: unknown; rock?: unknown; about?: unknown; team?: unknown; notes?: unknown; good?: unknown; bad?: unknown; read?: unknown; voice?: unknown; chat?: unknown; now?: unknown; called?: unknown };
 
 // What he can feel. The app plays it on his face, so the names have to match the ones in index.html.
 export const MOODS = 'happy laugh love excited party proud smug wink cool thanks relieved calm surprised shocked curious confused hmm focused idea determined sad cry sorry worried scared shy awkward angry annoyed eyeroll suspicious bored sleepy dizzy yuck hungry nod no'.split(' ');
