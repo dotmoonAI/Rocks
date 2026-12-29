@@ -13,3 +13,6 @@ Agent platform prototype: a flat round character and the "Make a Rock" flow. Ful
 - First version: chat with a Rock. His own cloud computer comes later.
 - Brain, best to worst, next one only when the one before fails: `gemini-3.8-live`, `gemini-3.1-flash-live-preview`, `gemini-live-1`, `gemini-2.5-flash-native-audio-preview-12-2025`, `gemini-4-live`, then `@cf/zai-org/glm-4.7-flash` on Cloudflare. No Gemma, no gpt-oss.
 - Live models answer in audio. Have them write through a `reply` tool, or commands and code get spelled out loud.
+- Platforms, in order: Android, Windows, Mac, Linux.
+- Built with: a Rust engine (connection, model chain, saved chats), the HTML and canvas screens we have, Tauri for the apps, and one small Supabase function (sign in, usage count, short-lived Google pass). No C. Fast replies matter most.
+- Layout reference for log in, home and chat: `references/grok-bot/NOTES.md`.
