@@ -28,37 +28,37 @@ const me = guy('Pebble', '#f4f4f4'), chef = guy('Tiny Chef', '#ff9a3c', { hat: t
 const become = (t, colour, gear, dye) => at(t, () => { me.body = colour; for (const k in gear) { me.gear[k] = true; me.since[k] = 0; delete me.off?.[k]; } me.gear.dye = dye; }), nobody = t => at(t, () => { me.body = '#f4f4f4'; me.off = {}; for (const k in GEAR) if (me.gear[k]) me.off[k] = T; });
 
 // ==== 0 to 8. A long row of the same phone
-const PW = 200, PH = 410, GAP = 310, N = 9, R0 = 108, REST0 = -PW - R0 - 170, HIT0 = 6.25, DOWN = 8;
-/** Real dominoes: each one tips over its corner, and pushes the next as far as it has to go. */
-const fallOf = k => { const th = Array(N).fill(0), om = Array(N).fill(0), log = [], dt = 1 / 1920; om[0] = 1.5; for (let n = 0; n < 8000; n++) { for (let i = 0; i < N; i++) if (om[i] || th[i]) { om[i] += k * Math.sin(th[i] + .01) * dt; th[i] += om[i] * dt; }
-  for (let i = 0; i < N - 1; i++) { let f = th[i + 1]; const g = f => PH * Math.sin(th[i] - f) - GAP * Math.cos(f) + PW; if (th[i] > f && g(f) > 0) { let a = f, b = th[i]; for (let q = 0; q < 22; q++) { const m = (a + b) / 2; g(m) > 0 ? a = m : b = m; } if (b > Math.PI / 2) { b = Math.PI / 2; } th[i + 1] = b; const v = om[i] * .97; if (om[i + 1] < v) om[i + 1] = v; } }
-  if (th[N - 1] >= Math.PI / 2) { th[N - 1] = Math.PI / 2; log.push([...th]); return { log, end: n * dt, dt }; } log.push([...th]); } return { log, end: 99, dt }; };
-let falls; const solve = () => { let a = 2, b = 400; for (let i = 0; i < 26; i++) { const m = Math.sqrt(a * b); fallOf(m).end > DOWN - HIT0 ? a = m : b = m; } falls = fallOf(b); };
-const tilt = (i, t) => { const L = falls.log, n = clamp(Math.floor((t - HIT0) / falls.dt), 0, L.length - 1); return t < HIT0 ? 0 : L[n][i]; };
-const firstMove = i => HIT0 + falls.log.findIndex(q => q[i] > .02) * falls.dt;
+const PW = 200, PH = 410, GAP = 310, N = 48, R0 = 108, REST0 = -PW - R0 - 170, HIT0 = 6.25, DOWN = 8;
+/** The wave: which phone is being hit at t. It starts like any domino, runs off, and slows down for the last one, which lands right on the beat. */
+const LAST = 7.7, RUN0 = 6.5, RUN1 = 7.66, front = t => { const k = clamp((t - RUN0) / (RUN1 - RUN0)); return clamp((t - HIT0) * 4.4 + (N - 1 - (LAST - HIT0) * 4.4) * (k - Math.sin(TAU * k) / TAU), 0, N - 1); };
+/** How far each one leans. The one at the front tips, and everybody behind it rests on the next one, corner against back. */
+const lean = t => { const F = front(t), th = Array(N).fill(0), h = Math.min(N - 1, Math.floor(F)); if (t <= HIT0) return th; th[h] = h === N - 1 ? Math.PI / 2 * clamp((t - LAST) / (DOWN - LAST)) ** 2.4 : Math.asin((GAP - PW) / PH) * (F - h) ** 1.5; for (let i = h - 1; i >= 0; i--) th[i] = th[i + 1] + Math.asin(clamp((GAP * Math.cos(th[i + 1]) - PW) / PH, -1, 1)); return th; };
 const star = (x, y, r, col, rot) => { c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = col; c.beginPath(); for (let i = 0; i < 4; i++) { const a = i * TAU / 4, b = a + TAU / 8; if (!i) c.moveTo(r * Math.cos(a), r * Math.sin(a)); const e = b + TAU / 8; c.quadraticCurveTo(r * .16 * Math.cos(b), r * .16 * Math.sin(b), r * Math.cos(e), r * Math.sin(e)); } c.fill(); c.restore(); };
-const same = (i, t) => { // every one of them does this, at the same moment
-  const th = tilt(i, t), dead = th > .02, tt = dead ? 0 : t; c.save(); c.translate(i * GAP, 0); c.rotate(th); c.translate(-PW, -PH); pill(0, 0, PW, PH, 34, '#a3a3ae'); pill(8, 8, PW - 16, PH - 16, 27, dead ? '#7d7d89' : '#f3f3f7'); if (!dead) {
+const same = (i, t, th) => { // every one of them does this, at the same moment
+  const dead = th > .02, tt = dead ? 0 : t; c.save(); c.translate(i * GAP, 0); c.rotate(th); c.translate(-PW, -PH); pill(0, 0, PW, PH, 34, '#a3a3ae'); pill(8, 8, PW - 16, PH - 16, 27, dead ? '#7d7d89' : '#f3f3f7'); if (!dead) {
     star(PW / 2, 86, 26, '#b4b4c0', tt * 1.6); const loop = (tt + .7) % 3, s = 'Great question!'.slice(0, Math.floor(loop * 19)); pill(22, 142, PW - 44, 56, 20, '#e4e4eb'); text(s, 32, 177, 18.5, '#8d8d9a', { align: 'left', track: -.02 });
     for (let j = 0; j < 4; j++) pill(22, 216 + j * 25, (PW - 44) * [1, .86, .94, .5][j] * clamp((loop - .9 - j * .16) * 4), 13, 7, '#e4e4eb'); for (let j = 0; j < 3; j++) disc(PW / 2 - 17 + j * 17, PH - 50, 4.5 + 1.8 * Math.max(0, Math.sin(tt * 7 - j * .9)), '#b4b4c0'); } c.restore(); };
 const myRow = t => { // rolls in, winds up, gives the first one a tap
   if (t < 5.6) return glide_(t, REST0 - TAU * R0 * 2, [2.3, REST0, 3.6]); if (t < 6.02) return REST0 - 78 * soft((t - 5.6) / .36); if (t < HIT0) return mix(REST0 - 78, -PW - R0, inn((t - 6.02) / .23)); return mix(-PW - R0, REST0, spr(t - HIT0, 5)); };
-const viewX = t => glide_(t, GAP * 4 - PW / 2, [.95, 1130, 2.6], [3.0, -240, 3], [6.35, GAP * 5, 2.5], [7.1, GAP * 8 + 120, 4.2]);
+const viewX = t => glide_(t, GAP * 4 - PW / 2, [.95, 1130, 2.6], [3.0, -240, 3], [6.7, -330, 5], [7.3, PH / 2, 11]) + front(t) * GAP;
 const row = t => {
-  bg('#d3d3db'); c.save(); const z = glide_(t, 2.5, [.95, .6, 2.6], [3.1, 1.2, 3], [6.3, .86, 3.4], [7.2, 1.05, 4]), x = viewX(t); cam(z, x, glide_(t, -PH * .6, [.95, -200, 2.6]) - (z - 1) * 60);
-  c.fillStyle = '#c6c6cf'; c.fillRect(x - 3000, 0, 6000, 3000); for (let i = N - 1; i >= 0; i--) same(i, t); const X = myRow(t); put(me, X, -R0, R0, { roll: (X - REST0) / R0 }); c.restore(); };
+  bg('#d3d3db'); c.save(); const z = glide_(t, 2.5, [.95, .6, 2.6], [3.1, 1.2, 3], [6.45, .58, 5], [7.28, 176 / PW, 11]), x = viewX(t), th = lean(t); cam(z, x, mix(glide_(t, -PH * .6, [.95, -200, 2.6]) - (z - 1) * 60, -336 * PW / 176, spr(t - 6.4, 6)));
+  c.fillStyle = '#c6c6cf'; c.fillRect(x - 3000, 0, 6000, 3000); for (let i = N - 1; i >= 0; i--) if (Math.abs(i * GAP - x) < 1500 / z) same(i, t, th[i]); const X = myRow(t); put(me, X, -R0, R0, { roll: (X - REST0) / R0 }); c.restore(); };
 look(0, me, [.35, 0]); look(3.55, me, [.42, -.42]); look(4.55, me, [0, 0]); mood(4.6, me, 'annoyed'); look(5.55, me, [.45, 0]); mood(6.55, me, 'surprised'); look(6.6, me, [.5, -.05]);
 
 // ==== 8 to 16. A name is all it takes
 const RB = 225, FLOOR = 700, NAMED = [[9.0, 'Bug Hunter', .068, 11.05], [11.4, 'Tiny Chef', .068, 13.05], [13.35, 'Moon Painter', .054]], TURN = [10, 12, 14], SKIES = [BLUE, '#12402a', '#ffd97a', '#ffa9d6'];
 become(10, '#5fd068', { glasses: 1, laptop: 1 }, { glasses: { Frame: '#1d1d1d' }, laptop: { Laptop: '#8c94a6', Logo: '#f4f4f4' } }); nobody(11.05); become(12, '#ff8a2a', { hat: 1 }, { hat: { Hat: '#ffffff', Band: '#ff5f57' } }); nobody(13.05); become(14, '#7b61ff', { brush: 1 }, { brush: { Paint: '#ffd23c', Handle: '#f4f4f4', Bristles: '#3a2a22' } });
 at(8, () => me.actor.play('idle')); look(8.02, me, [.3, 0]); look(8.9, me, [.1, .4]); look(10.05, me, [-.3, .3]); look(10.65, me, [0, 0]); look(11.1, me, [.15, .42]); mood(12.35, me, 'excited'); look(12.2, me, [0, -.1]); look(13.1, me, [.15, .42]); look(14.1, me, [.5, .1]); look(14.75, me, [0, 0]); look(15.05, me, [-.5, 0]);
+/** The last phone, lying down, is the bar: it shoots out to both sides, he rolls in on it, and it draws in around the words. */
+const barW = t => glide_(t, PH * 176 / PW, [8, 2700, 15], [8.3, 1060, 6.5], [15.0, 2700, 6]), bar = t => { const k = soft((t - 8) / .22), q = (a, b) => Math.round(mix(a, b, k)), w = barW(t), e = 7 * (1 - k); pill(960 - w / 2, FLOOR, w, 176, mix(30, 88, soft((t - 8) / .16)), `rgb(${q(163, 92)} ${q(163, 117)} ${q(174, 255)})`); pill(960 - w / 2 + e, FLOOR + e, w - e * 2, 176 - e * 2, mix(24, 88, soft((t - 8) / .16)), `rgb(${q(125, 92)} ${q(125, 117)} ${q(137, 255)})`); };
 const naming = t => {
   const n = TURN.filter(q => t >= q).length, sky = SKIES[n], k = n ? out((t - TURN[n - 1]) / .5) : 1, R = glide_(t, RB, [12, 138, 11], [13.1, 170, 9], [14, RB, 11]), x0 = glide_(t, 960 - TAU * RB, [8.0, 960, 5.2]), leave = t - 15.12, x = x0 + (leave > 0 ? 70 * soft(leave / .3) - 1900 * inn((leave - .24) / .62) : 0), y = FLOOR - R;
   bg(n ? SKIES[n - 1] : sky); if (k < 1) disc(960, y, k * 1300, sky); else bg(sky);
-  const w = glide_(t, 2600, [8.25, 1060, 6], [15.0, 2700, 6]), light_ = n > 1, ink = light_ ? NIGHT : '#ffffff', s = typed(NAMED, t), size = 92, gone = 1 - spr(t - 15, 14); c.globalAlpha = light_ ? .5 : .16; pill(960 - w / 2, FLOOR, w, 176, 88, '#ffffff'); c.globalAlpha = 1; const a = spr(t - 8.6, 9) * gone; if (s) text(s, 960, FLOOR + 120, size, ink, { a }); else text('Name your Rock', 960, FLOOR + 120, size, ink, { a: a * .45 });
+  const w = barW(t), light_ = n > 1, ink = light_ ? NIGHT : '#ffffff', s = typed(NAMED, t), size = 92, gone = 1 - spr(t - 15, 14); if (t < 8.4) bar(t); else { c.globalAlpha = light_ ? .5 : .16; pill(960 - w / 2, FLOOR, w, 176, 88, '#ffffff'); c.globalAlpha = 1; } const a = spr(t - 8.6, 9) * gone; if (s) text(s, 960, FLOOR + 120, size, ink, { a }); else text('Name your Rock', 960, FLOOR + 120, size, ink, { a: a * .45 });
   const tw = s ? width(s, size) : 0; if (s && ((t * 2) % 1 < .55 || typed(NAMED, t - .1) !== s)) pill(960 + tw / 2 + 10, FLOOR + 48, 7, 84, 4, ink);
-  put(me, x, y, R, { roll: (x - 960) / R + TURN.reduce((v, q, i) => v + TAU * spr(t - q + .06, 8.5), 0) }); };
+  meIn(t, x, y, R); };
+const meIn = (t, x = glide_(t, 960 - TAU * RB, [8.0, 960, 5.2]), y = FLOOR - RB, R = RB) => put(me, x, y, R, { roll: (x - 960) / R + TURN.reduce((v, q, i) => v + TAU * spr(t - q + .06, 8.5), 0) });
 
 // ==== 16 to 22. He paints the place, everybody rolls in
 const LANES = ['#ff6a5c', '#ffcf3f', '#25b8a6'], TONES = ['#f55a4b', '#f8c12a', '#17a896'], PASS = .5, RL = 128, SLOT = 432, KIT = [{ glasses: 1 }, { hat: 1 }, {}, { laptop: 1 }, { hat: 1, glasses: 1 }, { brush: 1 }, { glasses: 1, laptop: 1 }, {}], HUES = [['#3d5bff', '#f4f4f4', '#ffd23c', '#7b61ff', '#5fd068'], ['#7b61ff', '#ff5f57', '#2fc4b2', '#3d5bff', '#ff7eb6'], ['#ff7eb6', '#ffd23c', '#f4f4f4', '#ff9a3c', '#3d5bff']], HATS = [['#ffffff', '#ff5f57'], ['#3d5bff', '#ffd23c'], ['#ff5f57', '#fff0dc'], ['#262626', '#ff7eb6']];
@@ -116,12 +116,12 @@ const last = t => {
 
 // ---- time
 cues.sort((a, b) => a.t - b.t); let T = 0, ci = 0, acc; const everyone = [me, chef, ...crew.flat(), ...cast8];
-const wipe = t => { const f = out((t - 8) / .5); if (f < 1) { row(t); inside(960 + (GAP * 8 + PH * .8 - viewX(8)) * 1.05, 540 + (-PW / 2 + 200) * 1.05, f * 1900, () => naming(t)); } else naming(t); };
+const wipe = t => { const f = out((t - 8) / .5); if (f < 1) { row(t); inside(960, FLOOR + 88, f * 1500, () => naming(t)); bar(t); if (t > 8.02) inside(960, FLOOR + 88, f * 1500, () => meIn(t)); } else naming(t); };
 const SCENES = [[0, 8, row], [8, 15.98, wipe], [15.98, 22.15, lanes], [22.15, 31.5, dinner], [31.5, 40, t => { moon(t); wifi(t); landing(t); }], [40, 99, last]];
-window.Film = { END, crowd, dominoes: () => Array.from({ length: N }, (_, i) => firstMove(i)), step(dt) {
+window.Film = { END, crowd, hits: () => { const o = []; for (let t = HIT0, i = 1; t < LAST; t += .002) while (front(t) >= i && i < N) { o.push(+t.toFixed(2)); i++; } return o; }, step(dt) {
   T += dt; while (ci < cues.length && cues[ci].t <= T + 1e-6) cues[ci++].f(); const live = T < 15.9 ? [me] : T < 22.2 ? [me, ...crew.flat()] : T < 36 ? [me, chef] : [me, ...cast8]; for (const r of live) r.step(dt);
   if (me.off) for (const k in me.off) { const q = (T - me.off[k]) / .2; me.gear.pop[k] = clamp(1 - q * q); if (q >= 1) { me.gear[k] = false; delete me.off[k]; } }
   voice = window.VOICE?.[Math.floor((T - 27.85) * 50)] || 0; chef.level = voice * .75; if (T > 36.4 && T < 40) fall(dt); },
-  /** One picture, with the shutter open for half of it: that is the blur. */
-  frame(dt, n = 5) { acc ||= Object.assign(document.createElement('canvas'), { width: W, height: H }); const g = acc.getContext('2d', { alpha: false }); for (let i = 0; i < n; i++) { this.paint(); g.globalAlpha = 1 / (i + 1); g.drawImage(cv, 0, 0); this.step(dt / 2 / n); } this.step(dt / 2); return acc.toDataURL('image/jpeg', .94).slice(23); },
-  paint() { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; SCENES.find(s => T >= s[0] - 1e-6 && T < s[1] - 1e-6)[2](T); }, get t() { return T; }, async ready() { await document.fonts.load('500 100px Inter', 'Rocks'); measure(); solve(); everyone.forEach(r => r.step(0)); things(); } };
+  /** One picture, with the shutter open for half of it: that is the blur. When the camera chases the wave it stays open all the time. */
+  frame(dt, n = T > 6.6 && T < 7.9 ? 22 : 5) { const open = n > 5 ? 1 : .5; acc ||= Object.assign(document.createElement('canvas'), { width: W, height: H }); const g = acc.getContext('2d', { alpha: false }); for (let i = 0; i < n; i++) { this.paint(); g.globalAlpha = 1 / (i + 1); g.drawImage(cv, 0, 0); this.step(dt * open / n); } if (open < 1) this.step(dt * (1 - open)); return acc.toDataURL('image/jpeg', .94).slice(23); },
+  paint() { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; SCENES.find(s => T >= s[0] - 1e-6 && T < s[1] - 1e-6)[2](T); }, get t() { return T; }, async ready() { await document.fonts.load('500 100px Inter', 'Rocks'); measure(); everyone.forEach(r => r.step(0)); things(); } };
