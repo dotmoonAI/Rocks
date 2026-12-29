@@ -56,7 +56,7 @@ if (real) {
     const tell = new shell.Channel(); tell.onmessage = on;
     try { await ask('turn', { id: line(r, q), wish: { ...(what.wish || wish(r, q)), ...more }, text: what.text || '', voice: what.voice || [], picture: what.picture || '', tell }); await wait(.03); }
     finally { if (r.token === token) { calm(); busy(r, false); } }
-    for (const c of calls.slice(0, 2)) if (r.token === token) await called(r, q, c);
+    if (r.token === token) for (const c of calls.slice(0, 2)) if (r.token) await called(r, q, c, (what.deep || 0) + 1);
     if (trips[0] && window.WebDoor && r.token === token) {
       busy(r, true); let how = ''; try { const b = await browse(r, q, face, trips[0], ask); how = b.end; put(r, ['did', b.seen.length ? 'Looked at ' + b.seen.slice(0, 2).join(' and ') : 'Back from Rocky Browser', `The job was: ${trips[0]}\nWhat it says: ${b.end || 'nothing'}`]); }
       catch (e) { if (e === 'stopped' || e === 'signed out' || r.token !== token) { if (r.token === token) busy(r, false); throw e; } put(r, ['did', 'Rocky Browser got stuck', `The job was: ${trips[0]}\nIt did not work: ${e}`]); }
@@ -65,10 +65,10 @@ if (real) {
     return out.join('\n');
   };
   /** Somebody else rolls in, answers, and rolls out. */
-  const called = async (r, q, c) => {
+  const YAP = 4, called = async (r, q, c, deep = 1) => {   // in a team they can answer each other, this many times at most
     const name = String(c.call || '').replace(/^@/, '').toLowerCase(), g = (r.team ? r.m.map(m => m.of) : solo()).find(x => x !== q && x.name.toLowerCase() === name); if (!g) return;
-    if (!r.team) come(r, g, () => {}); const w = wish(r, g, { called: q.name, can: ['sounds'] }), text = `(${q.name} asks you) ${c.message}`; busy(r, true); await wait(r.team ? .5 : 1.6); if (!here(r)) guest = null;
-    try { await turn(r, g, { text, wish: w }); } finally { bye(r, g); }
+    if (!r.team) come(r, g, () => {}); const w = wish(r, g, { called: q.name, can: ['sounds', ...(r.team ? [deep < YAP ? 'pass' : 'last'] : [])] }), text = `(${q.name} asks you) ${c.message}`; busy(r, true); await wait(r.team ? .5 : 1.6); if (!here(r)) guest = null;
+    try { await turn(r, g, { text, wish: w, deep }); } finally { bye(r, g); }
   };
   const bye = (r, g) => after(2, () => { if (guest?.r === g) { r.actor.play('nod'); leave(r); } });
   const lead = (r, t) => { if (!r.team) return r; const own = r.m.map(m => m.of), low = t.toLowerCase(), last = r.chat.findLast(m => m[4])?.[4]; return own.find(q => low.includes(q.name.toLowerCase())) || own.find(q => q.name === last) || own[0]; };
@@ -83,6 +83,7 @@ if (real) {
       (r.now || r).feel('awkward'); const m = ['oops', String(e).slice(0, 160)]; if (here(r)) bubble(m); r.last = m[1];
     }
   };
+  hooks.hand = (r, q) => run(r, { text: `(They handed Rocky Browser to you. It is open on ${web.title ? web.title + ', ' : ''}${web.url}. Take it with browse right now and go on with the last job from there. The page is already open.)`, to: r.team ? q : undefined });
   hooks.again = d => { d.remove(); const r = hero.r; if (r.pending && !r.busy) run(r, r.pending); };
   hooks.chose = (r, o) => { if (toldWeb(r, o)) return touch(r); const q = r.team ? r.m.map(m => m.of).find(x => x.name === r.chat.findLast(m => m[0] === 'ask')?.[4]) : null; r.last = o; touch(r); after(.5, () => run(r, { text: o, to: q || undefined })); };
   hooks.said = r => touch(r); hooks.marked = r => { save(); };

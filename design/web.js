@@ -1,6 +1,6 @@
 // ---- Rocky Browser. The website is a view of its own on top of this page (Browser.kt), and this is everything around it.
 // You can use it yourself. A Rock can borrow it, one at a time, and then Live is his hands. You can always take it back.
-const web = { url: '', title: '', loading: false, by: null, need: null, held: null, doing: '', lately: [] }, WEB = !real || !!window.WebDoor, HANDS = /*HANDS*/'';
+const web = { url: '', title: '', loading: false, by: null, need: null, held: null, last: null, doing: '', lately: [] }, WEB = !real || !!window.WebDoor, HANDS = /*HANDS*/'';
 let webTicket = 0; const webAsked = new Map(); window.WebSays = (id, ok, v) => { const f = webAsked.get(id); webAsked.delete(id); f?.[ok ? 0 : 1](v); };
 const door2 = (what, data = {}) => new Promise((f, no) => { if (!window.WebDoor) return f(null); webAsked.set(++webTicket, [f, no]); WebDoor.ask(webTicket, what, JSON.stringify(data)); });
 const inPage = async (what, a = {}) => { const back = await door2('run', { js: `(${HANDS})(${JSON.stringify(what)},${JSON.stringify(a)})` }); return JSON.parse(JSON.parse(back)); };
@@ -13,9 +13,9 @@ const seatWeb = () => { $('#web').style.setProperty('--barh', ($('#webbar').offs
 const webHead = () => { const b = $('#hub').getBoundingClientRect(), a = app.getBoundingClientRect(); return [b.left - a.left + 27, b.top - a.top + b.height / 2]; };
 /** Everything around the website, for who is driving right now. */
 const webBar = () => {
-  const { by, need, held } = web, his = !!by && !held && !need, w = $('#web').classList; w.toggle('site', !!web.url); w.toggle('lent', !!by); w.toggle('load', web.loading && !by);
-  const say = need ? need.text : held ? 'Your turn. He waits.' : web.doing; $('#webtext').textContent = by ? say : ''; const yes = $('#webyes'), no = $('#webno'), i = $('#webat');
-  yes.hidden = !by; yes.textContent = need ? (need.sure ? 'Yes' : 'Done') : held ? 'Give back' : 'Take over'; no.setAttribute('aria-label', need ? 'No' : by ? 'Stop him' : 'Close'); i.hidden = !!by; if (document.activeElement !== i) i.value = hostOf(web.url);
+  const { by, need, held } = web, his = !!by && !held && !need, w = $('#web').classList; past = !by && !!web.url && web.last; w.toggle('site', !!web.url || !!by); w.toggle('bare', !web.url); w.toggle('lent', !!by || !!past); w.toggle('load', web.loading && !by);
+  const say = need ? need.text : held ? `Your turn. ${by.q.name} waits.` : web.doing; $('#webtext').textContent = by ? say : ''; const yes = $('#webyes'), no = $('#webno'), i = $('#webat');
+  yes.hidden = !by && !past; yes.disabled = !!past?.going; yes.textContent = past ? (past.going ? `${past.q.name} is coming` : `Hand it to ${past.q.name}`) : need?.sure ? 'Yes' : need || held ? 'Give back' : 'Take over'; no.setAttribute('aria-label', need ? 'No' : by ? 'Stop him' : 'Close'); i.hidden = !!by; if (document.activeElement !== i) i.value = hostOf(web.url);
   door2('hold', { on: his || !!need?.sure }).catch(() => {});
   $('#rocky b').textContent = by ? (need ? `${by.q.name} needs you` : by.q.name + (hostOf(web.url) ? ' is on ' + hostOf(web.url) : ' is on it')) : 'Rocky Browser'; $('#rocky').classList.toggle('busy', !!by); $('#rocky').style.setProperty('--c', by ? by.q.body : '#fff'); $('#rocky').style.setProperty('--e', by ? eyeOn(by.q.body) : '#17171a');
   if (screen === 'web') { seat(); seatWeb(); }
@@ -30,12 +30,12 @@ const visit = async t => { const u = addressOf(t); web.url = u; web.title = ''; 
 const starts = () => { $('#where2').value = ''; $('#lately').hidden = !web.lately.length; $('#lately').replaceChildren(...web.lately.slice(0, 4).map(x => { const b = document.createElement('button'), i = document.createElement('i'), s = document.createElement('span'); b.type = 'button'; i.textContent = x.host[0].toUpperCase(); s.textContent = x.host; b.append(i, s); b.onclick = () => visit(x.url); return b; })); };
 /** Rolls in from where he was: the pill at home, or the top of his chat. */
 const toWeb = (r, from2) => { if (from2) Object.assign(hero, { ...from2, vx: 0, vy: 0, vR: 0 }); hero.r = r; hero.hide = false; starts(); go('web'); webBar(); if (!web.url) r.feel('curious'); };
-const offWeb = () => {
-  const by = web.by; $('#webat').blur(); $('#where2').blur(); if (by) { const r = by.r; hero.r = r; talk(r); go('chat'); return; }
+const offWeb = to => {
+  const by = web.by || (to?.chat && { r: to }); $('#webat').blur(); $('#where2').blur(); if (by) { const r = by.r; hero.r = r; talk(r); go('chat'); return; }
   const r = hero.r; list(); go('home'); if (!r.cv?.isConnected) return hero.hide = true; const [x, y] = rowSpot(r); Object.assign(hero, { tx: x, ty: y, tR: rowR(r) }); after(.8, () => { if (screen === 'home') hero.hide = true; });
 };
-const shutSite = () => { web.url = web.title = ''; web.loading = false; door2('shut').catch(() => {}); starts(); webBar(); seat(); };
-const webBack = async () => { if (web.by || !web.url) return offWeb(); if (!await door2('back').catch(() => false)) shutSite(); };
+const shutSite = () => { web.last = null; web.url = web.title = ''; web.loading = false; door2('shut').catch(() => {}); starts(); webBar(); seat(); };
+const webBack = async () => { const mine = !web.by || web.held || (web.need && !web.need.sure); if (web.by && mine && web.url) { if (!await door2('back').catch(() => false)) offWeb(); return; } if (web.by || !web.url) return offWeb(); if (!await door2('back').catch(() => false)) shutSite(); };
 $('#rocky').onclick = () => { const r = web.by?.q || rocks.filter(q => !q.team)[0]; toWeb(r, { x: W() / 2, y: H() - 60, R: 8 }); };
 $('#unweb').onclick = offWeb; $('#webback').onclick = webBack;
 $('#start').onsubmit = e => { e.preventDefault(); const v = $('#where2').value; if (!v.trim()) return $('#where2').focus(); $('#where2').blur(); visit(v); };
@@ -43,7 +43,9 @@ $('#webbar').onsubmit = e => { e.preventDefault(); const v = $('#webat').value; 
 $('#where2').onfocus = () => type(true); $('#where2').onblur = () => type(false); $('#where2').oninput = e => { const r = hero.r; r.look = [clamp(e.target.value.length / 30 - .3, -.3, .4), .4]; drop(r.lk); r.lk = after(.9, () => r.look = null); };
 $('#webat').onfocus = e => { type(true); e.target.value = web.url; setTimeout(() => e.target.select(), 30); }; $('#webat').onblur = () => { type(false); webBar(); };
 $('#webno').onclick = () => { if (web.need) return web.need.end(false); if (web.by) return web.by.stop(); shutSite(); };
-$('#webyes').onclick = () => { if (web.need) return web.need.end(true); if (web.held) { const f = web.held.f; web.held = null; webBar(); return f(); } if (web.by) { let f; const p = new Promise(g => { f = g; }); web.held = { p, f }; web.touched = true; web.by.q.actor.play('nod'); webBar(); } };
+/** His job is over but the page is still open: he gets it back, and goes on from there. You stay and watch. */
+const handOver = async () => { const l = web.last; if (l.going || l.r.busy) return; l.going = true; webBar(); l.q.feel('nod'); await hooks.hand?.(l.r, l.q); if (web.last === l && !web.by) { l.going = false; webBar(); if (screen === 'web') offWeb(l.r); } };
+$('#webyes').onclick = () => { if (!web.by && web.last) return handOver(); if (web.need) return web.need.end(true); if (web.held) { const f = web.held.f; web.held = null; webBar(); return f(); } if (web.by) { let f; const p = new Promise(g => { f = g; }); web.held = { p, f }; web.touched = true; web.by.q.actor.play('nod'); webBar(); } };
 $('#hub').onclick = e => { if (e.target === $('#hub') && !web.by) $('#webat').focus(); };
 
 // ---- a Rock on the job. Live says the next move, this does it and tells how the page looks now
@@ -79,7 +81,7 @@ const browse = (r, q, face, job2, ask) => webLine = webLine.catch(() => {}).then
   Object.assign(web, { need: null, held: null, touched: false, doing: 'On it' }); webBar(); if (face.actor.name !== 'search') face.actor.play('search'); hooks.seek(r, 'Rocky Browser');
   tell.onmessage = async a => { if (a.done !== undefined) { end = a.done; return; } if (!a.hand || off) return; if (!['search', 'worried'].includes(face.actor.name)) face.actor.play('search'); let how = ''; try { how = await move(a.hand, a.args || {}, seen); } catch { how = 'That did not work.'; } if (off || web.by !== by) return; const page = await pageNow(); if (!off) ask('did', { id: 'web', call: a.id, how: (how ? how + '\n\n' : '') + page }).catch(() => {}); };
   try { await ask('hands', { id: 'web', wish: { hands: true, now: new Date().toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }) }, job: job2, page: await pageNow(), tell }); await zz(.05); return { end, seen: [...seen].filter(h => h !== 'duckduckgo.com') }; }
-  finally { if (web.by === by) { web.need?.end(false); Object.assign(web, { by: null, need: null, held: null, doing: '' }); hooks.seek(r); webBar(); } }
+  finally { if (web.by === by) { web.last = web.url && !off ? { r, q } : null; web.need?.end(false); Object.assign(web, { by: null, need: null, held: null, doing: '' }); hooks.seek(r); webBar(); } }
 });
 let webShown = false; hooks.seated = () => { if (screen === 'web') { webShown = true; requestAnimationFrame(seatWeb); } else if (webShown) { webShown = false; seatWeb(); } };   // gone the moment you leave, or it would lie on top of the chat
 if (!real) { web.lately = [{ host: 'moonwalk.dev', url: 'https://moonwalk.dev' }, { host: 'wikipedia.org', url: 'https://wikipedia.org' }]; }
