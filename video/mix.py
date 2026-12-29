@@ -13,11 +13,14 @@ CUES = [
  ('blip', 22.2, -6, 0, .7, 1, .4), ('blip', 22.8, -6, 0, .7, .85, -.4), ('roll', 24.45, -5, 0, 1.5, .9, .5), ('thud', 25.5, -9, 0, 1, 1.2, .4), ('heart', 27.1, -8, 0, 1.2, 1.1, 0),
  ('pop', 28.5, -5, 0, .6, 1.3, -.2), ('heart', 28.55, -7, 0, 1.2, 1.05, 0), ('pop', 30.5, -5, 0, .6, .7, -.1), *[('hop', t, -7, 0, .8, p, -.2) for t, p in [(33, 1), (34, 1.1), (35, 1.2)]], *[('thud', t + .6, -13, 0, .6, 1.5, -.2) for t in (33, 34, 35)],
  ('riser', 38.0, -9, 0, 2.05, 1, 0), *[('thud', 38.35 + i * .17, -12 + i * .3, 0, .7, 1 + (i % 4) * .12, (-.6, .5, -.2, .7)[i % 4]) for i in range(9)], ('impact', 40.0, -2, 0, 4, 1, 0), ('pop', 42.12, -8, 0, .6, 1.1, 0), ('heart', 42.95, -10, 0, 1.2, 1.2, 0)]
+# Where a recording really begins, measured, and how much louder it needs to be.
+HIT = {'strike': (.345, 0), 'pop': (.06, 0), 'chime': (0, 9), 'whoosh': (.03, 0)}
 # Until one has its own recording, it borrows a relative's, at another pitch and a bit quieter or louder.
 LIKE = {'blip': ('pop', 1.5, 0), 'snap': ('pop', 1.9, 0), 'hop': ('pop', .75, 0), 'heart': ('chime', 1.25, 0), 'thud': ('impact', 1.5, -7)}
 def main():
     global CUES; have = lambda n: (here / f'sounds/{n}.mp3').exists()
     CUES = [(LIKE[c[0]][0], c[1], c[2] + LIKE[c[0]][2], c[3], c[4], c[5] * LIKE[c[0]][1], *c[6:]) if c[0] in LIKE and not have(c[0]) else c for c in CUES]
+    CUES = [(c[0], c[1], c[2] + HIT[c[0]][1], c[3] + HIT[c[0]][0], c[4] + HIT[c[0]][0], *c[5:]) if c[0] in HIT else c for c in CUES]
     gone = sorted({c[0] for c in CUES if not (here / f'sounds/{c[0]}.mp3').exists()}); cues = [c for c in CUES if c[0] not in gone]; talk = {'bot1', 'bot2', 'bot3', 'nah', 'hi', 'name', 'bug', 'eggs', 'no', 'purple', 'feel', 'chef', 'dinner', 'like', 'wifi', 'end'}
     names = sorted({c[0] for c in cues}); inputs = ['-i', str(here / 'sounds/music.mp3')] + [a for n in names for a in ('-i', str(here / f'sounds/{n}.mp3'))]; f = []; said, fx = [], []
     count = {n: sum(c[0] == n for c in cues) for n in names}; seen = dict.fromkeys(names, 0)
