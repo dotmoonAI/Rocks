@@ -31,11 +31,13 @@ async fn turn(rocks: Rocks<'_>, id: String, wish: Value, text: String, voice: Ve
 }
 /// A job for the hands in Rocky Browser. The page does every move and answers with `did`.
 #[tauri::command]
-async fn hands(rocks: Rocks<'_>, id: String, wish: Value, job: String, page: String, tell: Channel<Value>) -> Result<(), String> {
-    rocks.hands(&id, &wish, &job, &page, |act| { let _ = tell.send(act); }).await
+async fn hands(rocks: Rocks<'_>, id: String, wish: Value, job: String, page: String, picture: Option<String>, tell: Channel<Value>) -> Result<(), String> {
+    rocks.hands(&id, &wish, &job, &page, &picture.unwrap_or_default(), |act| { let _ = tell.send(act); }).await
 }
 #[tauri::command]
-fn did(rocks: Rocks, id: String, call: String, how: String) { rocks.did(&id, call, how) }
+fn did(rocks: Rocks, id: String, call: String, how: String, page: String, picture: Option<String>) { rocks.did(&id, call, how, page, picture.unwrap_or_default()) }
+#[tauri::command]
+fn see(rocks: Rocks, id: String, picture: String) { rocks.see(&id, picture) }
 #[tauri::command]
 fn stop(rocks: Rocks, id: String) { rocks.stop(&id) }
 
@@ -61,7 +63,7 @@ pub fn run() {
         .setup(|app| { let folder = app.path().app_data_dir()?;
             // The tests build it against a pretend server. The app we ship only knows the real one.
             app.manage(Arc::new(match option_env!("ROCKS_TEST_SERVER") { Some(at) if cfg!(debug_assertions) => Engine::at(at, folder, 53682), _ => Engine::new(folder) })); Ok(()) })
-        .invoke_handler(tauri::generate_handler![start, save, sign_in, never_mind, sign_out, warm, turn, hands, did, stop, mine, usage, join, sky, find, choose])
+        .invoke_handler(tauri::generate_handler![start, save, sign_in, never_mind, sign_out, warm, turn, hands, did, see, stop, mine, usage, join, sky, find, choose])
         .run(tauri::generate_context!())
         .expect("Rocks could not start");
 }

@@ -51,6 +51,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(Browser(this, webView), "WebDoor")
     webView.addJavascriptInterface(Share(), "ShareDoor")
     webView.addJavascriptInterface(place.also { it.page = webView }, "PlaceDoor")
+    webView.addJavascriptInterface(Update(this, webView), "UpdateDoor")
     knock(webView)
   }
 

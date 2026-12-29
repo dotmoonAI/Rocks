@@ -36,12 +36,15 @@ async fn world() -> (String, Arc<Mutex<Vec<Value>>>) {
     tokio::spawn(async move { loop {
         let (s, _) = ws.accept().await.unwrap();
         tokio::spawn(async move {
-            let mut w = tokio_tungstenite::accept_async(s).await.unwrap(); let (mut step, mut n) = (9, 0);
+            let mut w = tokio_tungstenite::accept_async(s).await.unwrap(); let (mut step, mut n, mut eyes) = (9, 0, 0);
             while let Some(Ok(m)) = w.next().await {
                 let Ok(v) = serde_json::from_slice::<Value>(&m.into_data()) else { continue }; let mut out = vec![];
                 let mut call = |name: &str, a: Value| { n += 1; json!({ "toolCall": { "functionCalls": [{ "id": format!("c{n}"), "name": name, "args": a }] } }) };
                 if let Some(s) = v["setup"].as_u64() { step = s; out.push(json!({ "setupComplete": {} })); }
-                if let Some(t) = v["realtimeInput"]["text"].as_str() {
+                // The picture has to come after the answer and before the words, or he does not look at it.
+                if v["realtimeInput"]["video"]["mimeType"] == "image/jpeg" && eyes == 1 { eyes = 2; }
+                if let Some(t) = v["realtimeInput"]["text"].as_str().filter(|t| t.starts_with("The screen now")) { assert_eq!(eyes, 2); eyes = 0; out.push(call("done", json!({ "summary": t.split("As text:\n").nth(1).unwrap() }))); }
+                else if let Some(t) = v["realtimeInput"]["text"].as_str() {
                     if step == 0 { out.push(json!({ "goAway": {} })) }
                     else if t == "read me" { out.push(json!({ "serverContent": { "modelTurn": { "parts": [{ "inlineData": { "data": "AAAA" } }] } } })); out.push(json!({ "serverContent": { "turnComplete": true } })); }
                     else if t.contains("The job: talk first") && !t.starts_with("Go on.") { for _ in 0..2 { out.push(json!({ "serverContent": { "turnComplete": true } })); } }
@@ -51,7 +54,7 @@ async fn world() -> (String, Arc<Mutex<Vec<Value>>>) {
                 }
                 if v["realtimeInput"].get("activityEnd").is_some() { out.push(if step == 0 { json!({ "goAway": {} }) } else { call("wrote", json!({ "text": "oi tudo bem" })) }); }
                 for r in v["toolResponse"]["functionResponses"].as_array().into_iter().flatten().filter(|r| r["name"] != "wrote") { let how = r["response"]["result"].as_str().unwrap();
-                    out.push(if how == "more" { call("scroll", json!({ "way": "down" })) } else if how.starts_with("Time is up") { call("done", json!({ "summary": "Half of it." })) } else { call("done", json!({ "summary": format!("{how}<ctrl94>thought") })) }); }
+                    out.push(if how.starts_with("Done. Here comes") { eyes = 1; call("tap", json!({ "early": true })) } else if how == "more" { call("scroll", json!({ "way": "down" })) } else if how.starts_with("Time is up") { call("done", json!({ "summary": "Half of it." })) } else { call("done", json!({ "summary": format!("{how}<ctrl94>thought") })) }); }
                 for o in out { let _ = w.send(Message::text(o.to_string())).await; }
             }
         });
@@ -62,9 +65,9 @@ async fn world() -> (String, Arc<Mutex<Vec<Value>>>) {
 fn folder(n: &str) -> std::path::PathBuf { let f = std::env::temp_dir().join(format!("rocks-{n}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&f); f }
 async fn go(e: &Engine, id: &str, w: Value, text: &str) -> (Result<(), String>, Vec<Value>) { let got = Mutex::new(vec![]); let r = e.turn(id, &w, Say { text: text.into(), ..Default::default() }, |a| got.lock().unwrap().push(a)).await; (r, got.into_inner().unwrap()) }
 /// The app's side of the browser: it does each move and says what the page looks like.
-async fn job(e: &Arc<Engine>, id: &str, job: &str, page: &'static str) -> (Result<(), String>, Vec<Value>) {
+async fn job(e: &Arc<Engine>, id: &str, job: &str, page: &'static str, picture: &'static str) -> (Result<(), String>, Vec<Value>) {
     let got = Mutex::new(vec![]); let (e2, id2) = (e.clone(), id.to_string());
-    let r = e.hands(id, &json!({ "hands": true }), job, "blank", |a| { if let Some(c) = a["id"].as_str() { e2.did(&id2, "old".into(), "late".into()); e2.did(&id2, c.into(), page.into()); } got.lock().unwrap().push(a) }).await; (r, got.into_inner().unwrap())
+    let r = e.hands(id, &json!({ "hands": true }), job, "blank", picture, |a| { if let Some(c) = a["id"].as_str() { e2.did(&id2, "old".into(), "".into(), "late".into(), "".into()); if !picture.is_empty() { e2.see(&id2, "MOVING".into()); } e2.did(&id2, c.into(), "".into(), page.into(), picture.into()); } got.lock().unwrap().push(a) }).await; (r, got.into_inner().unwrap())
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -99,13 +102,15 @@ async fn a_whole_day() {
     go(&e, "v", json!({ "read": true, "voice": "Puck" }), "read me").await.0.unwrap(); assert_eq!(steps(), [2, 2]);
 
     // the hands: a move, the new page, and how it went
-    let (r, got) = job(&e, "web", "weather", "sunny").await; r.unwrap();
+    let (r, got) = job(&e, "web", "weather", "sunny", "").await; r.unwrap();
     assert_eq!(got, [json!({ "hand": "go", "args": { "address": "lisbon weather" }, "id": "c1" }), json!({ "done": "sunny" })]);
-    assert_eq!(job(&e, "web", "talk first", "").await.1, [json!({ "done": "Fine, done." })]);
+    assert_eq!(job(&e, "web", "talk first", "", "").await.1, [json!({ "done": "Fine, done." })]);
+    // with eyes: he looks first, and what he wanted before he looked is not done
+    let (r, got) = job(&e, "web", "weather", "rain", "PIC").await; r.unwrap(); assert_eq!(got.len(), 2); assert_eq!(got[1], json!({ "done": "rain" }));
     // it never runs around forever
-    let (r, got) = job(&e, "web", "forever", "more").await; r.unwrap(); assert_eq!(got.len(), 46); assert_eq!(got[45], json!({ "done": "Half of it." }));
+    let (r, got) = job(&e, "web", "forever", "more", "").await; r.unwrap(); assert_eq!(got.len(), 161); assert_eq!(got[160], json!({ "done": "Half of it." }));
     // waiting for you to sign in: only stop ends it
-    let wait = { let e = e.clone(); tokio::spawn(async move { e.hands("w2", &json!({ "hands": true }), "weather", "blank", |_| {}).await }) }; tokio::time::sleep(Duration::from_millis(300)).await; assert!(!wait.is_finished()); e.stop("w2"); assert_eq!(wait.await.unwrap(), Err("stopped".into()));
+    let wait = { let e = e.clone(); tokio::spawn(async move { e.hands("w2", &json!({ "hands": true }), "weather", "blank", "", |_| {}).await }) }; tokio::time::sleep(Duration::from_millis(300)).await; assert!(!wait.is_finished()); e.stop("w2"); assert_eq!(wait.await.unwrap(), Err("stopped".into()));
 
     e.save(&json!({ "n": 1 })).unwrap(); e.save(&json!({ "n": 2 })).unwrap(); assert_eq!(e.load()["n"], 2);
     std::fs::write(dir.join("rocks.json"), "{ half").unwrap(); assert_eq!(e.load()["n"], 1);
