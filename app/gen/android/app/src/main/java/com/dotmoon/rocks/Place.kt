@@ -40,12 +40,12 @@ class Place(private val home: FragmentActivity) {
   @SuppressLint("MissingPermission")
   private fun find(id: Int) {
     val where = home.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-    val ways = listOf("fused", LocationManager.NETWORK_PROVIDER).filter { try { where.isProviderEnabled(it) } catch (e: Exception) { false } }
+    val ways = listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).filter { try { where.isProviderEnabled(it) } catch (e: Exception) { false } }
     val known = (ways + LocationManager.PASSIVE_PROVIDER).mapNotNull { try { where.getLastKnownLocation(it) } catch (e: Exception) { null } }.maxByOrNull { it.time }
     if (known != null && System.currentTimeMillis() - known.time < 30 * 60_000) return name(id, known)
     if (ways.isEmpty()) return if (known != null) name(id, known) else say(id, false, "off")
     var done = false; val stop = CancellationSignal(); val finish = { l: Location? -> if (!done) { done = true; val best = l ?: known; if (best != null) name(id, best) else say(id, false, "lost") } }
-    Handler(Looper.getMainLooper()).postDelayed({ if (!done) { finish(null); stop.cancel() } }, 9000)
+    Handler(Looper.getMainLooper()).postDelayed({ if (!done) { finish(null); stop.cancel() } }, 20_000)
     var left = ways.size
     for (w in ways) try { LocationManagerCompat.getCurrentLocation(where, w, stop, ContextCompat.getMainExecutor(home)) { l -> left--; if (l != null || left == 0) finish(l) } } catch (e: Exception) { left--; if (left == 0) finish(null) }
   }
