@@ -163,7 +163,7 @@ const plays = {
     await p.fill('#text', 'long think'); await p.keyboard.press('Enter'); await until(() => TOLD.at(-1).n === 1, 0, 'he works'); t = await told(); is(t.all[0].id === 'b' && t.all[0].act === 'work' && t.all[0].doing === 'Thinking' && Date.now() - t.all[0].since < 4000, 'he comes first, with his time');
     // you leave: nothing is drawn any more, and he still finishes
     await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => window.AWAY, configurable: true }); AWAY = true; window.requestAnimationFrame = () => 0; document.dispatchEvent(new Event('visibilitychange')); });
-    await until(() => TOLD.at(-1).n === 0, 0, 'he finishes while you are away'); await until(() => App.rocks.find(r => r.id === 'b').chat.at(-1)[1] === 'You said long think.', 0, 'and the answer is there'); 
+    await wait(4); await until(() => TOLD.at(-1).n === 0, 0, 'he finishes while you are away'); await until(() => App.rocks.find(r => r.id === 'b').chat.at(-1)[1] === 'You said long think.', 0, 'and the answer is there'); 
     await p.reload(); await on('home'); await p.click('#me'); await on('you'); await p.click('#toset'); await on('set'); await wait(.5); await p.click('#towidgets'); await wait(.9); await p.screenshot({ path: path.join(out, 'app-w-widgets.png') }); await p.click('[data-widget=ring]'); is(await p.evaluate(() => PLACED[0]) === 'ring', 'Android gets asked to put it down');
     // what WidgetsTest draws
     const c = await p.evaluate(() => COATS); for (const k in c) fs.writeFileSync(path.join(dir, k + '.png'), Buffer.from(c[k], 'base64')); fs.writeFileSync(path.join(dir, 'crew.json'), JSON.stringify(await told()));
