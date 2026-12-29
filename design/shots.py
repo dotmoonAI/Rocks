@@ -1,0 +1,46 @@
+"""python design/shots.py [--quick] [name ...] plays each screen frame by frame and writes design/out/<name>.gif, plus <name>-strip.png to check."""
+import os, pathlib, subprocess, sys, time
+from multiprocessing import Pool
+out = pathlib.Path(__file__).parent / 'out'; url = (out / 'index.html').as_uri() + '#mock'
+FPS = 25; DT = 1 / FPS; SIZE = 90
+typing = lambda sel, text, t, gap=.085: [(t + i * gap, f'App.key({sel!r},{c!r})') for i, c in enumerate(text)]
+tap = lambda t, sel: (t, f'App.tap({sel!r})')
+HOME = "App.list();App.go('home')"; CHAT = "App.list();App.go('home');App.tick(.01);App.open(App.rocks[1]);App.snap()"
+FILMS = {  # name: (setup, seconds, [(time, js)], stills)
+  'login': ("App.intro()", 14.2, [tap(8.8, '#signin'), tap(10.6, '#google')], [.2, 1.6, 3.3, 4.2, 4.9, 5.6, 8.2, 10.2, 11.8, 12.3, 12.9, 14.1]),
+  'make': (HOME, 10.6, [tap(.8, '#new')] + typing('#name', 'Space Chef', 2.1, .1) + [tap(5.8, '#make [data-h="#ff7eb6"]'), tap(7.2, '#keep')], [.4, 1.2, 2.0, 2.9, 4.0, 5.2, 6.8, 7.7, 10.4]),
+  'home': (HOME, 6.4, [(2.6, "App.tap('',App.rocks[1].cv.parentNode)"), tap(4.9, '#leave')], [.1, 2, 3.0, 3.2, 4.4, 5.3, 6.3]),
+  'chat': (CHAT, 16.0, [tap(1.3, '[data-o^=Buy]'), tap(8.6, '#text')] + typing('#text', 'now draw me a logo', 9.3, .07) + [(8.8, "App.rocks[1].answer='Sure. Flat and round, like me?'"), tap(10.9, '#send')], [.2, 2.2, 3.2, 4.0, 5.2, 7.8, 10.6, 11.7, 13.4, 15.8]),
+  'page': (CHAT, 9.6, [tap(.9, '#who'), tap(3.0, '#page [data-h="#ff5f57"]'), tap(4.3, '[data-w=glasses]'), tap(5.5, '[data-w=brush]'), tap(7.0, '#shut')], [.3, 1.4, 2.8, 4.1, 5.2, 6.8, 7.6, 9.4]),
+  'offline': ("App.list();App.offline(App.rocks[6]);App.snap()", 14, [tap(3.6, '#roll'), (11.2, 'window.bot=false')], [.4, 1.6, 3.0, 4.4, 6, 7.4, 8.6, 10, 12.3, 13.8]),
+}
+STEP = """dt=>{App.tick(dt);
+ if(window.bot){const g=App.game;if(g.on&&!g.dead)for(const t of g.things){const d=t.x-g.x;if(d>0&&d<g.v*.44&&g.y<1&&d>10){App.hop();const b=document.querySelector('#finger');b.style.left='270px';b.style.top='680px';b.animate([{opacity:0,scale:1.4},{opacity:.7,scale:1,offset:.3},{opacity:0,scale:1.4}],{duration:380});}}}
+ const M=window.M||=new Map();for(const a of document.getAnimations()){if(!M.has(a)){a.pause();a.currentTime=0;M.set(a,0)}else{const t=M.get(a)+dt*1000,e=a.effect.getComputedTiming().endTime;M.set(a,t);if(t>=e){a.finish();M.delete(a)}else a.currentTime=t}}}"""
+def film(job):
+    from playwright.sync_api import sync_playwright
+    name, want = job; setup, secs, acts, stills = FILMS[name]; t0 = time.time(); d = out / name; errs = []
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'), args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader'])
+        pg = b.new_page(viewport={'width': 360, 'height': 802}, device_scale_factor=2); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and errs.append(m.text))
+        pg.add_init_script("let s=7;Math.random=()=>(s=(s*16807)%2147483647)/2147483647"); pg.route('**fonts.g*', lambda r: r.abort()); pg.goto(url)
+        pg.evaluate('App.manual=true;window.bot=true'); pg.evaluate('()=>{' + setup + '}')
+        if name != 'login': [pg.evaluate(STEP, .1) for _ in range(9)]
+        acts = sorted(acts, key=lambda a: a[0])
+        for i in range(max(want) + 1):
+            while acts and acts[0][0] <= i * DT: pg.evaluate('()=>{' + acts.pop(0)[1] + '}')
+            pg.evaluate(STEP, DT)
+            if i in want: pg.screenshot(path=d / f'{i:04}.png')
+        wide = pg.evaluate('document.documentElement.scrollWidth'); b.close()
+    return f'{name} {len(want)} frames {time.time() - t0:.0f}s width {wide} errors {errs or "none"}'
+if __name__ == '__main__':
+    quick = '--quick' in sys.argv; names = [a for a in sys.argv[1:] if a[0] != '-'] or list(FILMS); jobs = []
+    for n in names:
+        subprocess.run(['rm', '-rf', out / n]); (out / n).mkdir(); N = round(FILMS[n][1] * FPS); pick = [min(N - 1, round(s * FPS)) for s in FILMS[n][3]]
+        jobs += [(n, pick)] if quick else [(n, list(range(i, min(N, i + SIZE)))) for i in range(0, N, SIZE)]
+    with Pool(4) as p:
+        for r in p.imap_unordered(film, jobs): print(r, flush=True)
+    for n in names:
+        N = round(FILMS[n][1] * FPS); fr = [out / n / f'{min(N - 1, round(s * FPS)):04}.png' for s in FILMS[n][3]]; k = len(fr)
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error'] + sum([['-i', str(f)] for f in fr], []) + ['-filter_complex', ''.join(f'[{i}]scale=360:-1[a{i}];' for i in range(k)) + ''.join(f'[a{i}]' for i in range(k)) + f'xstack=inputs={k}:fill=red:layout=' + '|'.join(('+'.join(['w0'] * (i % 5)) or '0') + '_' + ('+'.join(['h0'] * (i // 5)) or '0') for i in range(k)), '-frames:v', '1', str(out / f'{n}-strip.png')])
+        if not quick: subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', str(out / n / '%04d.png'), '-vf', 'scale=540:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=220[p];[b][p]paletteuse=dither=none:diff_mode=rectangle', str(out / f'{n}.gif')])
