@@ -37,17 +37,27 @@ canvas{display:block;pointer-events:none}
 #ways button{min-height:56px;font-size:17px;width:100%;border-radius:28px}
 #in.pick #ways{opacity:1;visibility:visible}#in.pick #signin{opacity:0;visibility:hidden}
 
-#home header{position:absolute;left:14px;right:14px;top:calc(var(--top) + 10px);display:flex;justify-content:space-between;z-index:3}
+#home::after{content:"";position:absolute;inset:0 0 auto;height:calc(var(--top) + 74px);background:linear-gradient(var(--bg) calc(var(--top) + 6px),#0000);pointer-events:none;z-index:2}
+#home header{position:absolute;left:14px;right:14px;top:calc(var(--top) + 10px);display:flex;gap:8px;z-index:3}
+#me,#find,#new svg{transition:width .5s var(--sp),opacity .2s,margin .5s var(--sp),transform .5s var(--sp)}
+#find{margin-left:auto;width:46px;height:46px;border-radius:99px;display:flex;overflow:hidden;flex:none}#look{width:46px;height:46px;padding:0;display:grid;place-items:center;flex:none}
+#q{flex:1;background:none;border:0;outline:0;color:#fff;font:500 17px Inter,system-ui,sans-serif;padding:0 16px 0 0;opacity:0;transition:opacity .2s}
+.find #find{width:calc(100% - 54px)}.find #q{opacity:1}.find #me{width:0;opacity:0;margin-right:-8px}.find #new svg{transform:rotate(45deg)}
+#none{position:absolute;left:0;right:0;top:calc(var(--top) + 130px);text-align:center;color:var(--dim);opacity:0;transition:opacity .2s;pointer-events:none}#none.on{opacity:1}
 #me{font-size:17px}
 #list{position:absolute;inset:0;overflow-y:auto;padding:calc(var(--top) + 70px) 0 40px;margin:0;list-style:none;scrollbar-width:none}
-#list button{display:grid;grid-template-columns:88px minmax(0,1fr) auto;align-items:center;width:100%;height:86px;padding:0 20px 0 6px;border-radius:0;text-align:left}
+#list button{position:relative;display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;width:100%;height:78px;padding:0 20px 0 8px;border-radius:0;text-align:left}
 #list button:active{transform:none;opacity:.7}
-#list canvas{width:88px;height:86px}
-#list b{font-weight:500;font-size:18px;letter-spacing:-.015em;display:block;line-height:1.35}
+#list canvas{width:80px;height:78px}
+[hidden]{display:none!important}
+.dot{position:absolute;width:12px;height:12px;border-radius:50%;background:#43c463;box-shadow:0 0 0 3px var(--bg);transition:opacity .2s}
+#list .dot{left:60px;top:50px}
+#list p{margin:0 0 1px;display:flex;align-items:center;gap:8px}#list b{font-weight:500;font-size:17.5px;letter-spacing:-.015em;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+#list em{font-style:normal;font-size:12.5px;line-height:21px;padding:0 8px;border-radius:7px;background:var(--up);color:#b4b4be;flex:none}
 #list span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
 #list .new span{color:#fff}
-#list time{font-size:14px;color:var(--dim);align-self:start;padding:23px 0 0 12px}
-#list.fresh div,#list.fresh time{animation:rise .7s var(--sp) both;animation-delay:calc(var(--i)*55ms + .1s)}
+#list time{font-size:13.5px;color:#7e7e89;margin-left:auto;padding-left:6px;flex:none}
+#list.fresh div,#list.fresh .dot{animation:rise .7s var(--sp) both;animation-delay:calc(var(--i)*55ms + .1s)}
 @keyframes rise{from{opacity:0;transform:translateY(22px)}}
 
 .form{position:absolute;left:20px;right:20px;bottom:22px;display:grid;gap:18px;justify-items:center;max-width:440px;margin:auto}
@@ -65,10 +75,12 @@ input::placeholder{color:#6d6d78;opacity:1}
 #wear [aria-pressed=true]{background:#3d3d45;color:#fff}
 #page .form{gap:12px;bottom:34px}#page .big{margin-bottom:4px}
 
-#who{position:absolute;left:68px;top:calc(var(--top) + 10px);height:46px;z-index:6;padding:0 18px 0 50px;font-size:17px;letter-spacing:-.01em}
+#who{max-width:calc(100% - 82px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:absolute;left:68px;top:calc(var(--top) + 10px);height:46px;z-index:6;padding:0 18px 0 50px;font-size:17px;letter-spacing:-.01em}
 #log{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;padding:calc(var(--top) + 76px) 14px 92px;mask-image:linear-gradient(#0000 calc(var(--top) + 2px),#000 calc(var(--top) + 74px))}
 #log::before{content:"";flex:1}
 .m{max-width:80%;padding:10px 16px;border-radius:21px;margin-top:4px;overflow-wrap:break-word;flex:none;font-size:16px;line-height:1.38;letter-spacing:-.005em}
+#on{left:101px;top:calc(var(--top) + 37px);width:11px;height:11px;z-index:8;box-shadow:0 0 0 2.5px #333339}#chat:has(#say.busy) #on,#chat.crew #on{opacity:0}
+.by{align-self:flex-start;flex:none;font-size:13.5px;margin:14px 0 0 16px;line-height:1.3}.m u{text-decoration:none;color:var(--c)}.mine u{color:inherit;border-radius:7px;background:#0002;padding:1px 6px;margin-left:-3px}
 .his{align-self:flex-start;background:var(--up)}.mine{align-self:flex-end;background:var(--his);color:var(--on-his)}
 .mine+.his,.his+.mine{margin-top:14px}
 .did{align-self:center;color:var(--dim);font-size:14px;margin:16px 0 8px;flex:none;display:flex;align-items:center;gap:7px}.did svg{width:15px;height:15px}
@@ -78,14 +90,20 @@ input::placeholder{color:#6d6d78;opacity:1}
 .ask button+button{box-shadow:inset 0 1px 0 #2b2b31}
 .ask i{font-style:normal;font-size:13px;width:24px;height:24px;border-radius:8px;background:#313138;color:var(--muted);display:grid;place-items:center;flex:none}
 .ask svg{width:19px;height:19px;margin-left:auto;color:var(--his)}
-#mini{order:9;flex:none;width:88px;height:58px;margin:4px 0 0 -22px;align-self:flex-start}
+#crew{order:9;flex:none;display:flex;height:58px;margin:4px 0 0 -22px;align-self:flex-start}#crew canvas{width:88px;height:58px;flex:none}#guest{margin-left:-40px;will-change:transform}
 #say{position:absolute;left:14px;right:14px;bottom:26px;display:flex;gap:8px;align-items:center;z-index:5}
 .typing #say{bottom:12px}
 #say>button{width:50px;height:50px}
-#say div{flex:1;display:flex;align-items:center;height:50px;border-radius:99px;padding:4px 4px 4px 19px}
+#say div{position:relative;flex:1;display:flex;align-items:center;gap:8px;height:50px;border-radius:99px;padding:4px 6px 4px 19px}#say div.has{padding-left:7px}
 #say input{flex:1;height:100%;background:none;border:0;color:#fff;font:500 17px Inter,system-ui,sans-serif;padding:0;caret-color:var(--his)}
 #say input::placeholder{color:#9b9ba6}
-#send{width:42px;height:42px;min-height:0;padding:0;display:grid;place-items:center;flex:none;background:#fff;color:#17171a;opacity:0;transform:scale(.4);pointer-events:none}
+#to{display:none;flex:none;min-height:0;height:36px;padding:0 12px;font-size:15.5px;letter-spacing:-.01em}.has #to{display:block}
+#mic{position:absolute;right:6px;top:6px;width:50px;height:38px;min-height:0;padding:0;display:grid;place-items:center;background:rgba(255,255,255,.1);color:#d2d2d8;font-size:14px;font-variant-numeric:tabular-nums;transition:width .4s var(--sp),right .4s var(--sp),background .2s,opacity .2s,transform .35s var(--sp)}#mic svg{width:20px;height:20px}
+#say.can #mic,#say.busy #mic{opacity:0;pointer-events:none;transform:scale(.6)}#say.hear #mic{opacity:1;transform:none;pointer-events:auto;right:62px;width:74px;background:#ff5f5733;color:#ff8a84}
+.pop{position:absolute;left:14px;bottom:86px;z-index:6;border-radius:26px;padding:7px;display:grid;opacity:0;visibility:hidden;transform:scale(.86) translateY(10px);transform-origin:26px 100%;transition:transform .4s var(--sp),opacity .16s,visibility .16s;background:rgba(48,48,56,.72)}
+.pop.on{opacity:1;visibility:visible;transform:none}.typing .pop{bottom:72px}
+.pop button{display:flex;align-items:center;gap:14px;text-align:left;border-radius:19px;padding:0 22px 0 14px;min-height:48px;font-size:17px}.pop button:active{background:#ffffff14}#at{right:14px;left:72px;transform-origin:20px 100%}#at button{padding-left:4px;gap:4px}#at canvas{width:58px;height:48px}
+#send{width:50px;height:38px;border-radius:99px;min-height:0;padding:0;display:grid;place-items:center;flex:none;background:#fff;color:#17171a;opacity:0;transform:scale(.4);pointer-events:none}
 #say.can #send,#say.busy #send{opacity:1;transform:none;pointer-events:auto}
 #send svg{grid-area:1/1;transition:opacity .15s,transform .3s var(--sp)}#send .stop{fill:currentColor;stroke:none;opacity:0;transform:scale(.4)}
 #say.busy .stop{opacity:1!important;transform:none!important}#say.busy .up{opacity:0;transform:scale(.4)}
@@ -102,7 +120,7 @@ input::placeholder{color:#6d6d78;opacity:1}
 .mock #bar{display:flex;position:absolute;z-index:9;left:22px;right:20px;top:9px;height:20px;font-size:14px;line-height:20px;justify-content:space-between;align-items:center;pointer-events:none}
 .mock #bar.ink{color:#17171a}
 .mock #bar svg{width:18px;height:18px;fill:currentColor;stroke:none}.mock #bar span{display:flex;gap:5px}
-.mock #home-line{display:block;position:absolute;z-index:9;left:50%;bottom:8px;width:96px;height:4px;margin-left:-48px;border-radius:9px;background:#fff}.mock.day #home-line{background:#17171a}
+.mock #home-line{display:block;position:absolute;z-index:9;left:50%;bottom:8px;width:96px;height:4px;margin-left:-48px;border-radius:9px;background:#fff}.mock.day #home-line{background:#17171a}.nowifi #wifi{opacity:.32}
 .mock{--top:30px}
 .mock #app{max-width:none}
 .mock section{transition:opacity .11s,visibility .11s,inset .42s var(--sp)}.mock section.on{transition:opacity .3s .07s,visibility .3s,inset .42s var(--sp)}
@@ -118,13 +136,14 @@ input::placeholder{color:#6d6d78;opacity:1}
 <section id="in"><canvas id="crowd"></canvas><h1>Meet Rocks.<small>by DotMoon</small></h1>
 <div id="gate" class="glass deep"><button id="signin">Sign in</button><div id="ways"><button class="white" id="google">Continue with Google</button><button id="github">Continue with GitHub</button><button id="email">Use email</button></div></div></section>
 
-<section id="home"><header><button class="circle glass" id="me" aria-label="You">D</button><button class="circle glass" id="new" aria-label="Make a Rock"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></header><ul id="list"></ul></section>
+<section id="home"><header><button class="circle glass" id="me" aria-label="You">D</button><div id="find" class="glass"><button id="look" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 4.500 4.500"/></svg></button><input id="q" aria-label="Search" placeholder="Find a Rock" tabindex="-1" autocomplete="off" spellcheck="false"></div><button class="circle glass" id="new" aria-label="Make a Rock"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></header><ul id="list"></ul><div id="none">Nobody here by that name.</div></section>
 
 <section id="make"><button class="circle glass back" id="undo" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
 <form class="form" autocomplete="off"><input class="big" id="name" aria-label="Name" placeholder="Name your Rock" maxlength="24" spellcheck="false" autocapitalize="words"><div class="hues"></div><button class="white" id="keep" disabled>Make a Rock</button></form></section>
 
-<section id="chat"><button class="circle glass back" id="leave" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><button id="who" class="glass"></button><div id="log" role="log"></div>
-<form id="say" autocomplete="off"><button type="button" class="circle glass" id="plus" aria-label="Add a photo or file"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><div class="glass"><input id="text" aria-label="Message"><button id="send" aria-label="Send"><svg class="up" viewBox="0 0 24 24"><path d="M12 19V5.5M6 11l6-6 6 6"/></svg><svg class="stop" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="3.5"/></svg></button></div></form></section>
+<section id="chat"><button class="circle glass back" id="leave" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><button id="who" class="glass"></button><i id="on" class="dot"></i><div id="log" role="log"></div>
+<form id="say" autocomplete="off"><button type="button" class="circle glass" id="plus" aria-label="Add a photo or file"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><div class="glass" id="box"><button type="button" id="to"></button><input id="text" aria-label="Message"><button type="button" id="mic" aria-label="Talk"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11.500" rx="3" fill="currentColor" stroke="none"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button><button id="send" aria-label="Send"><svg class="up" viewBox="0 0 24 24"><path d="M12 19V5.5M6 11l6-6 6 6"/></svg><svg class="stop" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="3.5"/></svg></button></div></form>
+<div class="pop glass" id="add"><button data-a="photo"><svg viewBox="0 0 24 24"><rect x="3.500" y="4.500" width="17" height="15" rx="4"/><path d="m4 16.500 4.500-4 4 3.500 3-2.500 4.500 4"/></svg>Photo</button><button data-a="file"><svg viewBox="0 0 24 24"><path d="M3.500 8a3 3 0 0 1 3-3h3l2.500 2.500h5.500a3 3 0 0 1 3 3V16a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3z"/></svg>File</button><button data-a="call"><svg viewBox="0 0 24 24"><circle cx="8" cy="13" r="5"/><circle cx="18" cy="9" r="3.500"/></svg>Call a Rock</button></div><div class="pop glass" id="at"></div></section>
 
 <section id="page"><button class="circle glass back" id="shut" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
 <form class="form" autocomplete="off"><input class="big" id="rename" aria-label="Name" maxlength="24" spellcheck="false"><div class="panel"><div class="hues"></div></div><div class="panel" id="wear"></div></form></section>
@@ -179,39 +198,53 @@ class Rock {
   }
 }
 
+// ---- three of them, huddled together: a team chat
+class Team {
+  constructor(name, crew, extra) { Object.assign(this, { name, busy: false, chat: [], gear: {}, scale: 1, team: true, body: '#f4f4f4', tint: rgbOf('#f4f4f4') }, extra); this.m = crew.map(([n, c], i) => { const r = new Rock(n, c, { at: i * 3.1 }); r.gear.laptop = r.gear.brush = r.gear.hat = false; r.scale = 1; return r; }); this.actor = { name: 'idle', cur: REST, play: n => this.m.forEach((r, i) => after(i * .09, () => r.actor.play(n))) }; }
+  get look() { return this.m[0].look; } set look(v) { this.m?.forEach(r => r.look = v); }
+  step(dt) { this.m.forEach(r => r.step(dt)); return this.p = { ...REST }; }
+  paint(cv, w, h, x, y, R) {
+    const r = Math.min(devicePixelRatio || 1, 3), W = Math.round(w * r), H = Math.round(h * r), c = cv.getContext('2d'), t = this.t ||= document.createElement('canvas'), q = R * .52, S = Math.ceil(q * 3.4); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); if (R > 1) this.m.forEach((m, i) => { const [ox, oy] = [[0, -.52], [-.59, .46], [.59, .46]][i]; m.paint(t, S, S, S / 2, S / 2, q); c.drawImage(t, (x + ox * R - S / 2) * r, (y + oy * R - S / 2) * r); });
+  }
+}
+
 // ---- everyone
 const bare = r => { for (const k in GEAR) r.gear[k] = false; return r; };
 const rocks = [
   bare(new Rock('Pebble', '#ffffff', { last: 'Three things today.', when: 'now', fresh: true, at: 0 })),
-  new Rock('Moon Painter', '#7b61ff', { last: 'Want me to buy it?', when: '9:40', fresh: true, at: 1.4 }),
-  new Rock('Bug Hunter', '#5fd068', { last: 'Fixing the build', when: '9:38', busy: true }),
+  new Rock('Moon Painter', '#7b61ff', { tag: 'Design', last: 'Want me to buy it?', when: '9:40', fresh: true, at: 1.4 }),
+  new Rock('Bug Hunter', '#5fd068', { tag: 'Code', last: 'Fixing the build', when: '9:38', busy: true }),
   new Rock('Tiny Chef', '#ff9a3c', { last: 'Rice, eggs, broccoli. Easy.', when: '9:12', at: 3.6 }),
   new Rock('Grumpy Cat', '#ff7eb6', { last: 'nah', when: '8:55', at: 6 }),
-  new Rock('Detective Bean', '#2fc4b2', { last: 'Found it. It was you.', when: 'Mon', at: 2.4 }),
+  new Rock('Detective Bean', '#2fc4b2', { tag: 'Search', last: 'Found it. It was you.', when: 'Mon', at: 2.4 }),
   new Rock('Sunny', null, { last: 'Beach day. Take water.', when: 'Sun', at: 7.4 })
 ];
-const pebble = rocks[0]; rocks[2].actor.play('think'); rocks[2].actor.t = 4;
+rocks.splice(2, 0, new Team('Launch crew', [['Moon Painter', '#7b61ff'], ['Detective Bean', '#2fc4b2'], ['Bug Hunter', '#5fd068']], { last: 'One bug left. I can hear him.', when: '9:39' }));
+const pebble = rocks[0], named = n => rocks.find(r => r.name === n); named('Bug Hunter').actor.play('think'); named('Bug Hunter').actor.t = 4;
+rocks[2].chat = [['did', 'Today 9:31'], ['mine', 'Launch is Friday. Where are we?'], ['his', 'Logo and site are done.', , , 'Moon Painter'], ['his', 'Checked the name. Nobody has it.', , , 'Detective Bean'], ['his', 'One bug left. I can hear him.', , , 'Bug Hunter']];
 pebble.chat = [['did', 'Today 9:41'], ['his', 'Three things today.']];
 rocks[1].chat = [['did', 'Today 9:36'], ['mine', 'I need a site for Rocks'], ['his', 'On it. Got a name for it?'], ['mine', 'rocks.bot'], ['his', "Yours for $80 a year."], ['ask', 'Want me to buy it?', ['Buy it for $80', 'Find a cheaper one', 'Not now']]];
-rocks[2].chat = [['did', 'Today 9:37'], ['mine', 'The build is red'], ['his', 'I see it. Fixing.']]; rocks[3].chat = [['did', 'Today 9:12'], ['mine', 'Dinner? I have nothing'], ['his', 'Rice, eggs, broccoli. Easy.']];
-rocks[4].chat = [['did', 'Today 8:55'], ['mine', 'good boy'], ['his', 'nah']]; rocks[5].chat = [['did', 'Monday'], ['mine', 'Who broke main?'], ['his', 'Found it. It was you.']]; rocks[6].chat = [['did', 'Sunday'], ['mine', 'Plans for today?'], ['his', 'Beach day. Take water.']];
+named('Bug Hunter').chat = [['did', 'Today 9:37'], ['mine', 'The build is red'], ['his', 'I see it. Fixing.']]; named('Tiny Chef').chat = [['did', 'Today 9:12'], ['mine', 'Dinner? I have nothing'], ['his', 'Rice, eggs, broccoli. Easy.']];
+named('Grumpy Cat').chat = [['did', 'Today 8:55'], ['mine', 'good boy'], ['his', 'nah']]; named('Detective Bean').chat = [['did', 'Monday'], ['mine', 'Who broke main?'], ['his', 'Found it. It was you.']]; named('Sunny').chat = [['did', 'Sunday'], ['mine', 'Plans for today?'], ['his', 'Beach day. Take water.']];
 
 // ---- the one Rock that travels between screens, and the flood: the same Rock, so close he fills the screen
 const hero = { r: null, x: 180, y: 300, R: 0, tx: 180, ty: 300, tR: 0, hide: true, w: 9 }, flood = { F: 0, tF: 0, on: false };
-let screen = '', from = '';
+let screen = '', from = '', guest = null;
+const shutPops = () => all('.pop').forEach(p => p.classList.remove('on'));
 const W = () => app.clientWidth, H = () => app.clientHeight, kb = () => body.classList.contains('typing') ? 264 : 0, top = () => mock ? 30 : 0;
 const seat = () => {
   const r = hero.r; if (!r) return; const w = W(), h = H() - kb(), side = r.wide, s = r.scale;
   const put = (x, y, R) => { hero.tx = x; hero.ty = y; hero.tR = R; };
-  if (screen === 'chat') put(68 + 27, top() + 10 + (r.gear.hat ? 26 : 24), (side ? 11 : 13) * lerp(1, s, .5));
+  if (screen === 'chat') put(68 + 27, top() + 10 + (r.gear.hat ? 26 : 24), r.team ? 15 : (side ? 11 : 13) * lerp(1, s, .5));
   else if (screen === 'make') { const free = h - 270 - top(), R = Math.min(w / 3.9, free / 2.75, 96) * s; put(w / 2, top() + 6 + free / 2 + R * .22, R); }
   else if (screen === 'page') { const free = h - 370 - top(), R = Math.min(w / 3.9, free / 2.75, 100) * s; put(w / 2, h - 376 - R, R); }
   else if (screen === 'off' && !game.on) put(w / 2, ground() + 2 - 66 * .985, 66);
 };
 const snap = () => { hero.x = hero.tx; hero.y = hero.ty; hero.R = hero.tR; hero.vx = hero.vy = hero.vR = 0; };
-const go = to => { from = screen; screen = to; all('section').forEach(s => s.classList.toggle('on', s.id === to)); body.classList.toggle('day', to === 'off'); type(false); hero.w = 9; seat(); };
+const go = to => { from = screen; screen = to; all('section').forEach(s => s.classList.toggle('on', s.id === to)); body.classList.toggle('day', to === 'off'); body.classList.toggle('nowifi', to === 'off'); shutPops(); if (to !== 'chat') { guest = null; $('#guest')?.remove(); $('#chat').classList.remove('crew'); } type(false); hero.w = 9; seat(); };
 const type = on => { body.classList.toggle('typing', on && mock); seat(); };
-const rowSpot = r => { const c = r.cv.getBoundingClientRect(), a = app.getBoundingClientRect(); return [c.left - a.left + c.width / 2 + nudge(r), c.top - a.top + c.height / 2 + 4]; }, rowR = r => (r.wide ? 22 : 27) * lerp(1, r.scale, .7), nudge = r => (r.gear.laptop ? 6 : 0) - (r.gear.brush ? 4 : 0);
+const rowSpot = r => { const c = r.cv.getBoundingClientRect(), a = app.getBoundingClientRect(); return [c.left - a.left + c.width / 2 + nudge(r), c.top - a.top + c.height / 2 + 2]; }, rowR = r => r.team ? 25 : (r.wide ? 19 : 23.5) * lerp(1, r.scale, .7), nudge = r => (r.gear.laptop ? 6 : 0) - (r.gear.brush ? 4 : 0);
 
 // ---- log in. He is the moon. He wakes up, you back away, his friends fall in slowly and pile up under him
 const pile = [['Bug Hunter', '#5fd068', 62, 80, 0], ['Moon Painter', '#7b61ff', 70, 266, .16, 'bare'], ['Ruby', '#ff5f57', 52, 170, .36, 'bare'], ['Professor Plum', '#3d5bff', 58, 292, .62], ['Tiny Chef', '#ff9a3c', 60, 60, .8, 'bare'], ['Grumpy Cat', '#ff7eb6', 47, 190, 1.02], ['Mint', '#2fc4b2', 41, 262, 1.24, 'bare'], ['Sunny', '#ffd23c', 50, 92, 1.42], ['Brownie', '#9a6236', 31, 318, 1.62, 'bare']]
@@ -227,13 +260,13 @@ const bodies = () => [...pile, ...(story.white ? [story.white] : [])];
 const physics = dt => {
   const w = W(), h = H(), k = Math.min(w / 360, 1.25), floor = h - ($('#in').classList.contains('pick') ? 118 : 22), n = 6, s = dt / n;
   story.floor = story.floor === undefined ? floor : story.floor + (floor - story.floor) * (1 - Math.exp(-dt * 7));
-  for (const o of pile) if (!o.on && clock >= story.drop + o.t) { o.on = true; o.R = o.R0 * k; o.x = clamp(o.x0 * w / 360, o.R + 6, w - o.R - 6); o.y = -o.R - 20; o.vy = 120; }
+  for (const o of pile) if (!o.on && clock >= story.drop + o.t) { o.on = true; o.R = o.R0 * k; o.side = o.R * (o.r.gear.hat ? 1.3 : o.r.gear.glasses ? 1.14 : 1) + 6; o.x = clamp(o.x0 * w / 360, o.side, w - o.side); o.y = -o.R - 20; o.vy = 120; }
   const L = bodies().filter(o => o.on); L.forEach(o => { o.R = o.R0 * k; o.px = o.x; });
   for (let q = 0; q < n; q++) {
     for (const o of L) { o.vy += 880 * s; o.vx *= Math.exp(-1.2 * s); o.ox = o.x; o.oy = o.y; o.x += o.vx * s; o.y += o.vy * s; }
     for (let it = 0; it < 8; it++) {
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, m = a.R + b.R + 1.5 - d; if (m > 0) { const ma = b.R * b.R / (a.R * a.R + b.R * b.R), f = m * .8 / d; a.x -= dx * f * ma; a.y -= dy * f * ma; b.x += dx * f * (1 - ma); b.y += dy * f * (1 - ma); a.hit = b.hit = 1; } }
-      for (const o of L) { o.x = clamp(o.x, o.R + 6, w - o.R - 6); if (o.y > story.floor - o.R) { o.y = story.floor - o.R; o.hit = 1; } }
+      for (const o of L) { const e = o.side || o.R + 6; o.x = clamp(o.x, e, w - e); if (o.y > story.floor - o.R) { o.y = story.floor - o.R; o.hit = 1; } }
     }
     for (const o of L) { const e = o.hit ? Math.exp(-7 * s) : 1; o.vx = clamp((o.x - o.ox) / s * e, -190, 190); o.vy = Math.max((o.y - o.oy) / s * (o.hit ? .985 : 1), 0); if (o.hit && Math.hypot(o.x - o.ox, o.y - o.oy) < 5 * s) { o.x = o.ox; o.y = o.oy; o.vx = o.vy = 0; } o.hit = 0; }
   }
@@ -263,21 +296,32 @@ const enter = () => {
 // ---- home: they show how they're doing by moving
 const list = fresh => {
   $('#list').classList.toggle('fresh', !!fresh);
-  $('#list').replaceChildren(...rocks.map((r, i) => { const [li, b, cv, d, n, s, t] = ['li', 'button', 'canvas', 'div', 'b', 'span', 'time'].map(x => document.createElement(x)); n.textContent = r.name; s.textContent = r.last; t.textContent = r.when; d.append(n, s); b.append(cv, d, t); b.style.setProperty('--i', i); b.classList.toggle('new', !!r.fresh); li.append(b); r.cv = cv; r.born = fresh ? clock + .35 + i * .055 : -9; b.onclick = () => open(r); return li; }));
+  $('#home').classList.remove('find'); $('#q').value = ''; $('#none').classList.remove('on');
+  $('#list').replaceChildren(...rocks.map((r, i) => { const [li, b, cv, dot, d, top, n, s, t] = ['li', 'button', 'canvas', 'i', 'div', 'p', 'b', 'span', 'time'].map(x => document.createElement(x)); n.textContent = r.name; s.textContent = r.last; t.textContent = r.when; top.append(n); if (r.tag) { const e = document.createElement('em'); e.textContent = r.tag; top.append(e); } top.append(t); d.append(top, s); dot.className = 'dot'; b.append(cv, ...(r.team || r.busy || ['Mon', 'Sun'].includes(r.when) ? [] : [dot]), d); b.style.setProperty('--i', i); b.classList.toggle('new', !!r.fresh); li.append(b); r.cv = cv; r.li = li; r.born = fresh ? clock + .35 + i * .055 : -9; b.onclick = () => open(r); return li; }));
 };
-const open = r => { const [x, y] = rowSpot(r); hero.r = r; Object.assign(hero, { x, y, R: rowR(r), vx: 0, vy: 0, vR: 0, hide: false }); r.fresh = false; talk(r); go('chat'); };
+const ease = getComputedStyle(document.documentElement).getPropertyValue('--sp');
+const sift = () => {                                                                          // the ones left over slide together
+  const v = $('#q').value.trim().toLowerCase(), was = rocks.map(r => r.li.hidden ? null : r.li.offsetTop), hit = r => (r.name + ' ' + (r.tag || '')).toLowerCase().includes(v); let n = 0;
+  rocks.forEach(r => { r.li.hidden = !hit(r); n += !r.li.hidden; }); $('#none').classList.toggle('on', !n);
+  rocks.forEach((r, i) => { if (r.li.hidden) return; const d = was[i] === null ? null : was[i] - r.li.offsetTop; if (d === null) { r.born = clock; r.li.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ease }); } else if (d) r.li.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 480, easing: ease }); if (v) r.look = [.35, -.45]; else r.look = null; });
+};
+const seek = on => { $('#home').classList.toggle('find', on); if (on) $('#q').focus(); else { $('#q').value = ''; $('#q').blur(); sift(); } };
+$('#look').onclick = () => seek(true); $('#q').oninput = sift; $('#q').onfocus = () => type(true); $('#q').onblur = () => type(false);
+const open = r => { $('#q').blur(); rocks.forEach(q => q.look = null); const [x, y] = rowSpot(r); hero.r = r; Object.assign(hero, { x, y, R: rowR(r), vx: 0, vy: 0, vR: 0, hide: false }); r.fresh = false; talk(r); go('chat'); };
 $('#leave').onclick = () => { $('#text').blur(); list(); go('home'); const r = hero.r, [x, y] = rowSpot(r); Object.assign(hero, { tx: x, ty: y, tR: rowR(r) }); after(.8, () => { if (screen === 'home') hero.hide = true; }); };
 $('#list').onpointermove = e => { if (e.pointerType === 'mouse') return; };
 
 // ---- chat
-const log = $('#log'), mini = document.createElement('canvas'); mini.id = 'mini';
+const log = $('#log'), mini = document.createElement('canvas'); mini.id = 'mini'; const crew = document.createElement('div'); crew.id = 'crew'; crew.append(mini);
 const slideUp = h => log.childNodes.forEach(n => n.animate([{ transform: `translateY(${h}px)` }, { transform: 'none' }], { duration: 520, easing: getComputedStyle(document.documentElement).getPropertyValue('--sp'), composite: 'add' }));
 const tick = '<svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>';
-const bubble = ([who, text, opts, chosen], quiet) => {
+const words = (el, text) => { const at = rocks.filter(r => !r.team && text.includes('@' + r.name))[0]; if (!at) return el.textContent = text; const [a, b] = text.split('@' + at.name), u = document.createElement('u'); u.textContent = '@' + at.name; u.style.setProperty('--c', at.body); el.append(a, u, b); };
+const bubble = ([who, text, opts, chosen, by], quiet) => {
+  let extra = 0; if (by && log.lastChild?.dataset?.by !== by) { const l = document.createElement('div'); l.className = 'by'; l.textContent = by; l.style.color = named(by)?.body || '#fff'; log.append(l); extra = l.offsetHeight + 14; if (!quiet) l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400 }); }
   const d = document.createElement('div'); d.className = who === 'did' ? 'did' : 'm ' + (who === 'ask' ? 'his ask' : who);
-  if (who === 'ask') { const p = document.createElement('p'), box = document.createElement('div'); p.textContent = text; d.append(p, box); opts.forEach((o, i) => { const b = document.createElement('button'), l = document.createElement('i'); b.type = 'button'; l.textContent = 'ABCD'[i]; b.append(l, o); b.dataset.o = o; b.onclick = () => choose(b, o); box.append(b); if (chosen) settle(b, o === chosen); }); } else d.textContent = text;
-  log.append(d); if (quiet) return d;
-  const g = d.offsetHeight + parseFloat(getComputedStyle(d).marginTop); log.scrollTop = 1e6; slideUp(g);
+  if (who === 'ask') { const p = document.createElement('p'), box = document.createElement('div'); p.textContent = text; d.append(p, box); opts.forEach((o, i) => { const b = document.createElement('button'), l = document.createElement('i'); b.type = 'button'; l.textContent = 'ABCD'[i]; b.append(l, o); b.dataset.o = o; b.onclick = () => choose(b, o); box.append(b); if (chosen) settle(b, o === chosen); }); } else words(d, text);
+  if (by) d.dataset.by = by; log.append(d); if (quiet) return d;
+  const g = d.offsetHeight + parseFloat(getComputedStyle(d).marginTop) + extra; log.scrollTop = 1e6; slideUp(g);
   d.style.transformOrigin = who === 'mine' ? '100% 100%' : who === 'did' ? '50% 50%' : '0 100%'; d.animate([{ opacity: 0, scale: .8 }, { opacity: 1, scale: 1 }], { duration: 480, easing: 'cubic-bezier(.2,.8,.2,1)' }); return d;
 };
 const settle = (b, keep) => { b.disabled = true; if (keep) { b.firstChild.style.display = 'none'; b.insertAdjacentHTML('beforeend', tick); } else b.style.display = 'none'; };
@@ -286,26 +330,43 @@ const choose = (b, o) => {
   const m = r.chat.findLast(q => q[0] === 'ask'); if (m) m[3] = o; r.actor.play('nod');
   if (o.startsWith('Buy')) after(1.0, () => work(r, 3.7, () => { const n = ['did', 'Bought rocks.bot']; r.chat.push(n); bubble(n); after(.45, () => reply(r, "Done. It's yours.", 'done')); })); else after(1.0, () => work(r, 3, () => reply(r, o === 'Not now' ? 'Cool. I saved it for later.' : 'getrocks.bot is $12. Kinda cute.')));
 };
-const reply = (r, text, act) => { r.chat.push(['his', text]); r.last = text; r.when = 'now'; if (hero.r === r) bubble(['his', text]); if (act) r.actor.play(act); };
+const reply = (r, text, act, by) => { const m = ['his', text, , , by]; r.chat.push(m); r.last = text; r.when = 'now'; if (hero.r === r && screen === 'chat') bubble(m); if (act) r.actor.play(act); };
 const busy = (r, on) => { r.busy = on; $('#say').classList.toggle('busy', on); $('#send').setAttribute('aria-label', on ? 'Stop' : 'Send'); };
 let job = null;
-const work = (r, s, f) => { busy(r, true); r.look = null; r.actor.play('think'); job = after(s, () => { busy(r, false); r.actor.play('idle'); f(); }); };
-const talk = r => { log.replaceChildren(mini); $('#who').textContent = r.name; $('#text').placeholder = 'Ask ' + r.name; r.chat.forEach(m => bubble(m, true)); log.scrollTop = 1e6; busy(r, r.busy); after(.02, () => log.scrollTop = 1e6); };
+const work = (r, s, f, who = r) => { busy(r, true); r.look = null; r.now = who; who.look = null; who.actor.play('think'); job = after(s, () => { busy(r, false); who.actor.play('idle'); f(); }); };
+// one Rock calls another: he rolls in, they look at each other, he works, he answers, he rolls out
+const GAP = 48, come = (r, q, f) => {
+  const cv = document.createElement('canvas'); cv.id = 'guest'; $('#guest')?.remove(); crew.append(cv); if (q.actor.name !== 'idle') q.actor = new Actor('idle'); q.busy = false; cv.style.marginLeft = r.gear.brush || q.gear.laptop ? '-24px' : '-40px'; q.look = [-.75, 0]; for (const k in GEAR) q.since[k] = -9;
+  guest = { r: q, cv, x: W() - 60, tx: 0, in: false }; $('#chat').classList.add('crew'); r.look = [.75, 0]; const n = ['did', q.name + ' rolled in']; r.chat.push(n); bubble(n); after(.85, () => { if (guest?.r === q) { for (const k in GEAR) q.since[k] = 0; guest.in = true; } }); after(1.5, () => { if (guest?.r === q) f(); });
+};
+const leave = r => { const g = guest; if (!g) return; g.r.look = [.6, 0]; after(.35, () => { g.in = false; g.tx = W() + 40; r.look = [.75, 0]; }); after(1.5, () => { if (guest === g) { guest = null; g.cv.remove(); $('#chat').classList.remove('crew'); } g.r.look = r.look = null; }); };
+const call = (r, q, text) => come(r, q, () => { r.look = [.75, .05]; work(r, 3, () => { reply(r, text, null, q.name); q.actor.play('nod'); q.look = null; after(1.5, () => { r.actor.play('nod'); leave(r); }); }, q); r.look = [.75, .05]; });
+const talk = r => { log.replaceChildren(crew); clearTo(); $('#who').textContent = r.name; $('#on').hidden = !!r.team; $('#text').placeholder = 'Ask ' + r.name; r.chat.forEach(m => bubble(m, true)); log.scrollTop = 1e6; busy(r, r.busy && !r.team); after(.02, () => log.scrollTop = 1e6); };
 const canned = ['Good idea. What should it look like?', 'Yep. Give me a bit more to go on?', "I'm a drawing for now, but I like it."]; let said = 0;
 $('#say').onsubmit = e => {
-  e.preventDefault(); const r = hero.r, t = $('#text').value.trim();
-  if (r.busy) { drop(job); busy(r, false); r.actor.play('no'); after(.9, () => reply(r, 'Stopped.')); return; }
-  if (!t) return; $('#text').value = ''; $('#say').classList.remove('can'); r.chat.push(['mine', t]); bubble(['mine', t]); r.look = [.5, -.15]; after(.55, () => work(r, 3.4, () => { reply(r, r.answer || canned[said++ % 3]); r.answer = null; }));
+  e.preventDefault(); shutPops(); const r = hero.r, q = to; let t = $('#text').value.trim(); if (hear !== null && !r.busy) { t = 'Voice, ' + since(hear); hush(); } else if (q) t = '@' + q.name + ' ' + t;
+  if (r.busy) { drop(job); busy(r, false); r.now.actor.play('no'); if (guest) after(.9, () => leave(r)); after(.9, () => reply(r, 'Stopped.', null, r.team ? r.now.name : undefined)); return; }
+  if (!t) return; $('#text').value = ''; clearTo(); $('#say').classList.remove('can'); r.chat.push(['mine', t]); bubble(['mine', t]); r.look = [.5, -.15]; r.last = t; const own = r.team && r.m.find(m => m.name === q?.name); if (q && !own) return after(.6, () => call(r, q, r.answer || 'On it. Give me a minute.')); if (r.team) { const m = own || r.m[said % 3]; return after(.55, () => work(r, 3.2, () => reply(r, r.answer || canned[said++ % 3], null, m.name), m)); } after(.55, () => work(r, 3.4, () => { reply(r, r.answer || canned[said++ % 3]); r.answer = null; }));
 };
-$('#text').oninput = e => { $('#say').classList.toggle('can', !!e.target.value.trim()); const r = hero.r; r.look = [clamp(e.target.value.length / 26 - .3, -.3, .45), .38]; drop(r.lk); r.lk = after(.9, () => r.look = null); };
+// pick somebody: type @ or press +
+let to = null, hear = null; const since = t => { const s = Math.floor(clock - t); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const clearTo = () => { to = null; $('#box').classList.remove('has'); }, setTo = q => { to = q; const b = $('#to'), i = $('#text'); b.textContent = q.name; b.style.background = q.body; b.style.color = inkOn(q.body); $('#box').classList.add('has'); b.animate([{ transform: 'scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: ease }); i.value = i.value.replace(/@[^@]*$/, ''); $('#say').classList.add('can'); $('#at').classList.remove('on'); i.focus(); hero.r.look = [.6, 0]; after(.8, () => hero.r.look = null); };
+$('#to').onclick = () => { clearTo(); $('#text').focus(); };
+const picks = v => { const L = (hero.r.team ? hero.r.m.map(m => named(m.name)) : rocks.filter(r => !r.team && r !== hero.r)).filter(r => r.name.toLowerCase().includes(v)).slice(0, 4); $('#at').replaceChildren(...L.map(r => { const b = document.createElement('button'), c = document.createElement('canvas'); b.type = 'button'; b.append(c, r.name); b.dataset.n = r.name; r.pc = c; b.onclick = () => setTo(r); return b; })); $('#at').classList.toggle('on', !!L.length); };
+$('#plus').onclick = () => { $('#at').classList.remove('on'); $('#add').classList.toggle('on'); }; $('#log').onclick = shutPops;
+all('[data-a]').forEach(b => b.onclick = () => { shutPops(); if (b.dataset.a === 'call') { $('#text').value += '@'; $('#text').focus(); $('#text').dispatchEvent(new Event('input')); } });
+const micArt = $('#mic').innerHTML, hush = () => { hear = null; $('#say').classList.remove('hear', 'can'); $('#mic').innerHTML = micArt; };
+$('#mic').onclick = () => { if (hear !== null) return hush(); hear = clock; $('#mic').textContent = '0:00'; $('#say').classList.add('hear', 'can'); };
+$('#text').onkeydown = e => { if (e.key === 'Backspace' && !e.target.value && to) clearTo(); };
+$('#text').oninput = e => { const m = !to && e.target.value.match(/@([^@]*)$/); if (m) picks(m[1].toLowerCase()); else $('#at').classList.remove('on'); $('#say').classList.toggle('can', !!e.target.value.trim() || !!to); const r = hero.r; r.look = [clamp(e.target.value.length / 26 - .3, -.3, .45), .38]; drop(r.lk); r.lk = after(.9, () => r.look = null); };
 $('#text').onfocus = () => { type(true); for (let i = 1; i < 14; i++) after(i * .04, () => log.scrollTop = 1e6); }; $('#text').onblur = () => type(false);
-$('#who').onclick = () => { $('#text').blur(); fill(); go('page'); hero.r.actor.play('spin'); };
+$('#who').onclick = () => { if (hero.r.team) return hero.r.actor.play('nod'); $('#text').blur(); fill(); go('page'); hero.r.actor.play('spin'); };
 
 // ---- colours, name and things, for Make a Rock and his page
 all('.hues').forEach(h => { h.innerHTML = Object.entries(DYES).map(([n, c]) => `<button type="button" data-h="${c}" aria-label="${n}"><i style="background:${c}"></i></button>`).join('') + '<button type="button" data-h="" aria-label="Pick for me"><i style="background:conic-gradient(#ff5f57,#ffd23c,#5fd068,#2fc4b2,#4f9bff,#7b61ff,#ff7eb6,#ff5f57)"></i></button>'; });
 const marks = () => all('.hues button').forEach(b => b.setAttribute('aria-pressed', !!hero.r && b.dataset.h === hero.r.body));
 all('.hues button').forEach(b => b.onclick = () => { const r = hero.r, keep = r.gear, on = {}; r.colour = b.dataset.h || null; for (const k in GEAR) on[k] = keep[k]; r.read(); if (screen === 'page') for (const k in GEAR) { r.gear[k] = on[k]; r.since[k] = 9; } marks(); thumbs(); });
-$('#new').onclick = () => { hero.r = bare(new Rock('', null, { at: 0 })); Object.assign(hero, { x: W() - 37, y: top() + 33, R: 4, vx: 0, vy: 0, vR: 0, hide: false }); $('#name').value = ''; $('#keep').disabled = true; go('make'); marks(); after(.55, () => $('#name').focus()); };
+$('#new').onclick = () => { if ($('#home').classList.contains('find')) return seek(false); hero.r = bare(new Rock('', null, { at: 0 })); Object.assign(hero, { x: W() - 37, y: top() + 33, R: 4, vx: 0, vy: 0, vR: 0, hide: false }); $('#name').value = ''; $('#keep').disabled = true; go('make'); marks(); after(.55, () => $('#name').focus()); };
 $('#undo').onclick = () => { $('#name').blur(); list(); go('home'); Object.assign(hero, { tx: W() - 37, ty: top() + 33, tR: 0 }); after(.6, () => { if (screen === 'home') hero.hide = true; }); };
 let wait = null, swap = null;
 $('#name').onfocus = () => type(true); $('#name').onblur = () => type(false);
@@ -335,7 +396,7 @@ const crash = () => { game.dead = true; const s = Math.floor(game.x / 50), top =
 $('#roll').onclick = e => { e.stopPropagation(); if (game.online) { game.on = false; $('#off').classList.remove('play', 'run'); talk(hero.r); return go('chat'); } start(); };
 $('#off').onpointerdown = e => { if (e.target.id !== 'roll') hop(); }; addEventListener('keydown', e => { if (screen === 'off' && (e.key === ' ' || e.key === 'ArrowUp') && document.activeElement.id !== 'roll') { e.preventDefault(); hop(); } });
 const offline = r => { hero.r = r; hero.hide = false; Object.assign(game, { on: false, online: false, x: 0, things: [] }); $('#roll').textContent = 'Play'; $('#off').classList.remove('play', 'run'); go('off'); const bored = () => { if (screen !== 'off' || game.on) return; r.look = [-.5, -.2]; after(1.1, () => r.look = [.5, .1]); after(2.1, () => r.look = [.1, .5]); after(3.2, () => r.look = null); after(7, bored); }; after(.6, bored); };
-const online = () => { game.online = true; if (!game.on || game.dead) { $('#roll').textContent = 'Back to chat'; $('#off h2').firstChild.data = "Wifi's back."; $('#off h2 small').textContent = ''; hero.r.actor.play('nod'); } };
+const online = () => { game.online = true; body.classList.remove('nowifi'); if (!game.on || game.dead) { $('#roll').textContent = 'Back to chat'; $('#off h2').firstChild.data = "Wifi's back."; $('#off h2 small').textContent = ''; hero.r.actor.play('nod'); } };
 const play = dt => {
   const cv = $('#field'), w = W(), h = H(), r = Math.min(devicePixelRatio || 1, 3), c = cv.getContext('2d'); if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
   c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, w, h); const g = ground(), px = w * .26;
@@ -361,7 +422,7 @@ const hcv = $('#hero'), fl = $('#flood');
 const tickAll = dt => {
   clock += dt; const due = jobs.filter(j => j.at <= clock); jobs = jobs.filter(j => j.at > clock); due.forEach(j => j.f());
   if ($('#in').classList.contains('on')) { if (clock >= story.drop) physics(dt); paintPile(dt); }
-  if (screen === 'home' || from === 'home') rocks.forEach(r => { if (!r.cv?.isConnected) return; const mine = r === hero.r && !hero.hide; if (!mine) { r.step(dt); r.paint(r.cv, 88, 86, 44 + nudge(r), 47, rowR(r) * spring((clock - r.born) / .8)); } r.cv.style.opacity = mine ? 0 : 1; });
+  if (screen === 'home' || from === 'home') rocks.forEach(r => { if (!r.cv?.isConnected || r === guest?.r) return; const mine = r === hero.r && !hero.hide; if (!mine) { r.step(dt); r.paint(r.cv, 80, 78, 40 + nudge(r), 41, rowR(r) * spring((clock - r.born) / .8)); } r.cv.style.opacity = mine ? 0 : 1; });
   if (screen === 'off') play(dt);
   const r = hero.r; hcv.style.display = !r || hero.hide ? 'none' : 'block'; if (!r || hero.hide) { fl.style.display = 'none'; return; }
   if (still) snap(); else { const w = screen === 'off' && game.on ? 11 : hero.w; for (const k of ['x', 'y', 'R']) glide(hero, k, hero['t' + k], w, dt); }
@@ -372,7 +433,10 @@ const tickAll = dt => {
   if (screen === 'off' && game.on) { gear = { ...gear, hat: false, laptop: false, brush: false }; q = { ...p, roll: (game.dead ? p.roll : 0) + game.turn, x: 0, y: 0, size: 1 }; y -= game.y; }
   else if (screen === 'off') q = { ...p, y: 0, size: 1 };
   r.paint(hcv, bw, bh, bw / 2, bh / 2, R, gear, q); hcv.style.width = bw + 'px'; hcv.style.height = bh + 'px'; hcv.style.transform = `translate(${hero.x - bw / 2}px,${y - bh / 2}px)`;
-  if (screen === 'chat' && mini.isConnected) r.paint(mini, 88, 58, 44, 34, (r.wide ? 15 : 17) * lerp(1, r.scale, .5), r.gear, p);
+  if (screen === 'chat' && mini.isConnected) r.paint(mini, 88, 58, 44, r.team ? 32 : 34, r.team ? 24 : (r.wide ? 15 : 17) * lerp(1, r.scale, .5), r.gear, p);
+  if (guest) { const g = guest, q = g.r, GRR = (q.wide ? 15 : 17) * lerp(1, q.scale, .5), rolling = !g.in; glide(g, 'x', g.tx, 5.2, dt); const o = q.step(dt), G = rolling ? { ...q.gear, hat: false, laptop: false, brush: false } : q.gear; q.paint(g.cv, 88, 58, 44, 34, GRR, G, { ...o, roll: o.roll + g.x / GRR }); g.cv.style.transform = `translateX(${g.x}px)`; }
+  if ($('#at').classList.contains('on')) all('#at button').forEach(b => { const q = named(b.dataset.n); if (q !== guest?.r && screen === 'chat' && from !== 'home') q.step(dt); if (q.p) { q.look = [-.1, .4]; q.paint(b.firstChild, 58, 48, 29 + nudge(q) * .6, 26, (q.wide ? 12 : 15) * lerp(1, q.scale, .6)); } }); else if (picks.was) rocks.forEach(q => q !== hero.r && q !== guest?.r && (q.look = null)); picks.was = $('#at').classList.contains('on');
+  if (hear !== null) { const t = since(hear); if ($('#mic').textContent !== t) $('#mic').textContent = t; }
   app.style.setProperty('--his', hex(r.tint)); app.style.setProperty('--on-his', inkOn(r.body));
 };
 

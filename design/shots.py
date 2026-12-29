@@ -7,12 +7,13 @@ typing = lambda sel, text, t, gap=.085: [(t + i * gap, f'App.key({sel!r},{c!r})'
 tap = lambda t, sel: (t, f'App.tap({sel!r})')
 HOME = "App.list();App.go('home')"; CHAT = "App.list();App.go('home');App.tick(.01);App.open(App.rocks[1]);App.snap()"
 FILMS = {  # name: (setup, seconds, [(time, js)], stills)
-  'login': ("App.intro()", 14.2, [tap(8.8, '#signin'), tap(10.6, '#google')], [.2, 1.6, 3.3, 4.2, 4.9, 5.6, 8.2, 10.2, 11.8, 12.3, 12.9, 14.1]),
+  'login': ("App.intro()", 15.4, [tap(8.8, '#signin'), tap(10.6, '#google')], [.2, 1.6, 3.3, 4.2, 4.9, 5.6, 8.2, 10.2, 11.8, 12.3, 12.9, 15.2]),
   'make': (HOME, 10.6, [tap(.8, '#new')] + typing('#name', 'Space Chef', 2.1, .1) + [tap(5.8, '#make [data-h="#ff7eb6"]'), tap(7.2, '#keep')], [.4, 1.2, 2.0, 2.9, 4.0, 5.2, 6.8, 7.7, 10.4]),
-  'home': (HOME, 6.4, [(2.6, "App.tap('',App.rocks[1].cv.parentNode)"), tap(4.9, '#leave')], [.1, 2, 3.0, 3.2, 4.4, 5.3, 6.3]),
+  'home': (HOME, 9.4, [tap(1.5, '#look')] + typing('#q', 'cat', 2.3, .16) + [tap(4.1, '#new'), (5.6, "App.tap('',App.rocks[2].cv.parentNode)"), tap(8.0, '#leave')], [.1, 1.9, 2.5, 3.6, 4.6, 5.9, 6.2, 7.6, 8.4, 9.3]),
+  'team': ("App.rocks[1].chat.at(-1)[3]='Buy it for $80';App.rocks[1].chat.push(['his',\"Done. It's yours.\"]);"+CHAT, 14.4, [(0, "App.rocks[1].answer='It is up. rocks.bot'"), tap(.7, '#plus'), tap(1.7, '[data-a=call]'), tap(3.2, '[data-n="Bug Hunter"]')] + typing('#text', 'put the site up', 4.0, .07) + [tap(5.5, '#send')], [.5, 1.4, 2.6, 3.9, 5.3, 6.4, 6.9, 7.7, 9.2, 10.8, 11.8, 12.8, 14.2]),
   'chat': (CHAT, 16.0, [tap(1.3, '[data-o^=Buy]'), tap(8.6, '#text')] + typing('#text', 'now draw me a logo', 9.3, .07) + [(8.8, "App.rocks[1].answer='Sure. Flat and round, like me?'"), tap(10.9, '#send')], [.2, 2.2, 3.2, 4.0, 5.2, 7.8, 10.6, 11.7, 13.4, 15.8]),
   'page': (CHAT, 9.6, [tap(.9, '#who'), tap(3.0, '#page [data-h="#ff5f57"]'), tap(4.3, '[data-w=glasses]'), tap(5.5, '[data-w=brush]'), tap(7.0, '#shut')], [.3, 1.4, 2.8, 4.1, 5.2, 6.8, 7.6, 9.4]),
-  'offline': ("App.list();App.offline(App.rocks[6]);App.snap()", 14, [tap(3.6, '#roll'), (11.2, 'window.bot=false')], [.4, 1.6, 3.0, 4.4, 6, 7.4, 8.6, 10, 12.3, 13.8]),
+  'offline': ("App.list();App.offline(App.rocks[7]);App.snap()", 14, [tap(3.6, '#roll'), (11.2, 'window.bot=false')], [.4, 1.6, 3.0, 4.4, 6, 7.4, 8.6, 10, 12.3, 13.8]),
 }
 STEP = """dt=>{App.tick(dt);
  if(window.bot){const g=App.game;if(g.on&&!g.dead)for(const t of g.things){const d=t.x-g.x;if(d>0&&d<g.v*.44&&g.y<1&&d>10){App.hop();const b=document.querySelector('#finger');b.style.left='270px';b.style.top='680px';b.animate([{opacity:0,scale:1.4},{opacity:.7,scale:1,offset:.3},{opacity:0,scale:1.4}],{duration:380});}}}
@@ -42,5 +43,5 @@ if __name__ == '__main__':
         for r in p.imap_unordered(film, jobs): print(r, flush=True)
     for n in names:
         N = round(FILMS[n][1] * FPS); fr = [out / n / f'{min(N - 1, round(s * FPS)):04}.png' for s in FILMS[n][3]]; k = len(fr)
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error'] + sum([['-i', str(f)] for f in fr], []) + ['-filter_complex', ''.join(f'[{i}]scale=360:-1[a{i}];' for i in range(k)) + ''.join(f'[a{i}]' for i in range(k)) + f'xstack=inputs={k}:fill=red:layout=' + '|'.join(('+'.join(['w0'] * (i % 5)) or '0') + '_' + ('+'.join(['h0'] * (i // 5)) or '0') for i in range(k)), '-frames:v', '1', str(out / f'{n}-strip.png')])
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error'] + sum([['-i', str(f)] for f in fr], []) + ['-filter_complex', ''.join(f'[{i}]scale=360:-1[a{i}];' for i in range(k)) + ''.join(f'[a{i}]' for i in range(k)) + f'xstack=inputs={k}:fill=black:layout=' + '|'.join(('+'.join(['w0'] * (i % 5)) or '0') + '_' + ('+'.join(['h0'] * (i // 5)) or '0') for i in range(k)), '-frames:v', '1', str(out / f'{n}-strip.png')])
         if not quick: subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', str(out / n / '%04d.png'), '-vf', 'scale=540:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=220[p];[b][p]paletteuse=dither=none:diff_mode=rectangle', str(out / f'{n}.gif')])

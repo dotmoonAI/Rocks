@@ -1,4 +1,4 @@
-// Draws the logo options from the real Rock (same eye math as index.html), so logo and character always match.
+// Draws the logo from the real Rock (same eye math as index.html): node design/logo/make.js. DotMoon picked this exact drawing.
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const src = fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8');
 const eyeSrc = src.slice(src.indexOf('function eye('), src.indexOf('const HALF'));
@@ -12,26 +12,27 @@ function rock(cx, cy, r, body, ink, { yaw = 0, pitch = 0, roll = 0, size = 1, ha
   }).join('L') + 'Z').join('');
   return `<g transform="translate(${cx} ${cy}) rotate(${roll})"><circle r="${r}" fill="${body}"/><path d="${eyes}" fill="${ink}"/></g>`;
 }
-const icon = (bg, art) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="${bg}"/>${art}</svg>`;
-const N = '#17171a', W = '#ffffff';
-const logos = {
-  rise: icon(N, rock(512, 800, 520, '#ffd34d', N, { yaw: .3, pitch: -.62, roll: 6 })),
-  ball: icon('#ff6b4a', rock(512, 512, 330, W, N, { yaw: .34, pitch: -.26, roll: 7, size: 1.08 })),
-  dots: icon('#3d5bff', `<circle cx="168" cy="512" r="76" fill="#fff"/><circle cx="856" cy="512" r="76" fill="#fff"/>` + rock(512, 512, 220, W, N, { yaw: .2, pitch: -.16, size: 1.1 })),
-  moon: icon(N, `<circle cx="512" cy="512" r="336" fill="#3a3a44"/><mask id="m"><rect width="1024" height="1024" fill="#fff"/><circle cx="386" cy="410" r="300" fill="#000"/></mask><g mask="url(#m)"><circle cx="512" cy="512" r="336" fill="#ffd34d"/></g>` + rock(512, 512, 336, 'none', W, { yaw: -.3, pitch: -.22, roll: -6 })),
-};
+// Round black glasses, wrapped around the same ball: rims, bridge and arms are points on the sphere, a little above it.
+function glasses(cx, cy, r, ink, { yaw = 0, pitch = 0, roll = 0 } = {}, S = .395, L = .315, T = 46, lift = 1.035) {
+  const at = (lon, lat) => { // turn the head: first up or down, then to the side
+    let x = Math.sin(lon) * Math.cos(lat), y = Math.sin(lat), z = Math.cos(lon) * Math.cos(lat); const p = pitch - .06;
+    [y, z] = [y * Math.cos(p) + z * Math.sin(p), z * Math.cos(p) - y * Math.sin(p)]; [x, z] = [x * Math.cos(yaw) + z * Math.sin(yaw), z * Math.cos(yaw) - x * Math.sin(yaw)];
+    return [x * r * lift, y * r * lift, z];
+  };
+  const line = (pts, shut) => 'M' + pts.map(([x, y]) => x.toFixed(1) + ' ' + y.toFixed(1)).join('L') + (shut ? 'Z' : '');
+  const rim = s => line([...Array(72)].map((_, i) => at(s * S + L * Math.cos(i * Math.PI / 36), L * Math.sin(i * Math.PI / 36))), 1);
+  const bridge = line([...Array(13)].map((_, i) => { const t = i / 6 - 1; return at(t * (S - L * .93), -.1 - .05 * (1 - t * t)); }));
+  const arm = s => line([...Array(24)].map((_, i) => at(s * (S + L * .97 + i * .06), -.06 + i * .002)).filter(q => q[2] > -.02));
+  return `<g transform="translate(${cx} ${cy}) rotate(${roll})" fill="none" stroke="${ink}" stroke-width="${T}" stroke-linecap="round" stroke-linejoin="round"><path d="${rim(-1)}${rim(1)}${bridge}${arm(-1)}${arm(1)}"/></g>`;
+}
+const N = '#17171a', W = '#ffffff', pose = { yaw: .24, pitch: -.6, roll: 5 }, art = rock(512, 806, 500, W, N, { ...pose, size: 1.02 }) + glasses(512, 806, 500, N, pose);
+const svg = (inner, bg = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${bg}${inner}</svg>`, icon = svg(art, `<rect width="1024" height="1024" fill="${N}"/>`);
 (async () => {
-  for (const [k, v] of Object.entries(logos)) fs.writeFileSync(path.join(__dirname, k + '.svg'), v);
-  const at = (k, s) => `<i style="width:${s}px;height:${s}px;border-radius:${s * .235}px">${logos[k].replace(/"m"|#m\b/g, m => m.replace('m', 'm' + k + s))}</i>`;
-  const O = `<svg viewBox="-1.04 -1.04 2.08 2.08" style="width:.78em;height:.78em;margin:0 .035em;vertical-align:-.115em">${rock(0, 0, 100, W, N, { yaw: .3, pitch: -.22, roll: 6, size: 1.1 }).replace('translate(0 0)', 'scale(.01)')}</svg>`;
-  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 760, height: 1000 }, deviceScaleFactor: 2 });
-  await p.goto('file://' + path.join(__dirname, 'make.js')).catch(() => {});
-  await p.setContent(`<style>body{margin:0;background:#0e0e10;color:#fff;font:500 20px Inter,sans-serif;padding:44px;box-sizing:border-box}
-    i{display:block;overflow:hidden;flex:none}i svg{display:block;width:100%;height:100%}.g{display:grid;grid-template-columns:1fr 1fr;gap:36px}
-    .c{display:flex;align-items:end;gap:16px}.s{display:flex;flex-direction:column;gap:14px;align-items:start}b{font-weight:500;color:#9a9aa5}
-    .w{font-size:112px;letter-spacing:-.045em;text-align:center;margin-top:44px;line-height:1}</style>
-    <div class="g">${Object.keys(logos).map((k, i) => `<div class="c">${at(k, 224)}<div class="s"><b>${i + 1}</b>${at(k, 56)}${at(k, 28)}</div></div>`).join('')}</div><div class="w">R${O}cks</div>`);
-  await p.evaluate(() => document.fonts.ready);
-  await p.screenshot({ path: path.join(__dirname, '../out/logos.png'), clip: { x: 0, y: 0, width: 760, height: 740 } });
+  const out = (n, v) => fs.writeFileSync(path.join(__dirname, n), v);
+  out('icon.svg', icon); out('front.svg', svg(`<g transform="translate(512 512) scale(.76) translate(-512 -512)">${art}</g>`));   // front: Android cuts the icon into its own shape, so he stands further in
+  const b = await chromium.launch(), shot = async (html, w, h, file, clear) => { const p = await b.newPage({ viewport: { width: w, height: h } }); await p.setContent(`<style>*{box-sizing:border-box}body{margin:0}svg{display:block;width:100%;height:100%}</style>` + html); await p.evaluate(() => document.fonts.ready); await p.screenshot({ path: path.join(__dirname, file), omitBackground: !!clear }); await p.close(); };
+  await shot(`<div style="width:1024px;height:1024px">${icon}</div>`, 1024, 1024, 'icon.png');
+  const i = (s, r) => `<i style="display:block;flex:none;overflow:hidden;width:${s}px;height:${s}px;border-radius:${r}">${icon}</i>`;
+  await shot(`<div style="background:#3f4654;height:560px;display:flex;align-items:center;justify-content:center;gap:44px">${i(420, '99px')}${i(200, '50%')}<div style="display:grid;gap:26px;justify-items:center">${i(96, '23px')}${i(56, '14px')}${i(28, '7px')}</div></div>`, 1000, 560, '../out/logo.png');
   await b.close();
 })();
