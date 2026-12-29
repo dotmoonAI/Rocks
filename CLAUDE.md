@@ -11,9 +11,14 @@ Agent platform prototype: a flat round character and the "Make a Rock" flow. Ful
 - After changing drawing or layout: run `python tools/check.py` and open the pictures in `tools/out/`.
 - Small request = small change. Show work early. Keep project facts here, not in memory.
 - First version: chat with a Rock.
-- Brain, best to worst, next one only when the one before fails: `gemini-3.8-live`, `gemini-3.1-flash-live-preview`, `gemini-live-1`, `gemini-2.5-flash-native-audio-preview-12-2025`, `gemini-4-live`, then `@cf/zai-org/glm-4.7-flash` on Cloudflare. No Gemma, no gpt-oss.
-- Live models answer in audio. Have them write through a `reply` tool, or commands and code get spelled out loud.
-- Pictures go inside the message (`clientContent`, `inlineData`). As a video frame, no Live model sees them.
+- Talking brain (`talk.ts`, through OpenRouter), next one only when the one before fails: `meta/muse-ember-1.1`, `deepseek/deepseek-v4.1-flash-1214`, `particle-ai/particle-1:free`. No Gemini, Gemma or gpt-oss for talking.
+- Gemini Live (`door.ts`) does three jobs only: ears (voice notes), voice (reading out loud) and the hands in Rocky Browser. Chain: `gemini-3.8-live`, `gemini-3.1-flash-live-preview`, `gemini-live-1`, `gemini-2.5-flash-native-audio-preview-12-2025`, `gemini-4-live`. The old talking path in `door.ts` stays for older apps.
+- Money: our server stops at `ROCKS_DAILY_DOLLARS` a day (1 when not set), and `max_price` keeps expensive hosts out.
+- Hidden marks in his answer become acts on the server: mood, laugh, remember, soul, ask, call, browse. They are listed in `talk.ts`.
+- Soul (one per Rock, short lines he can add to) and Memory (shared by all Rocks) are cards on his page. Chats keep 4000 messages and the whole chat goes with every message.
+- Rocky Browser: `Browser.kt` (a second web view with no way into the app), `design/web.js` (its screens and the rules), `design/hands.js` (runs inside websites). One Rock at a time, you can always take over. Paying, sending, deleting and signing in ask first, checked in code (`RISK`), and password and card fields are only for the person.
+- Live models answer in audio, so everything they do goes through tools.
+- Pictures go to the talking brain inside the message.
 - Platforms, in order: Android, Windows, Mac, Linux.
 - Built with: a Rust engine (connection, model chain, saved chats), the HTML and canvas screens we have, Tauri for the apps, and one small Supabase function (sign in, usage count, short-lived Google pass). No C. Fast replies matter most.
 - Layout reference for log in, home and chat: `references/grok-bot/NOTES.md`.
@@ -21,16 +26,16 @@ Agent platform prototype: a flat round character and the "Make a Rock" flow. Ful
 - Git: every commit is in DotMoon's name (`157812386+dotmoonAI@users.noreply.github.com`), as author and committer. No co-author, session or "generated with" lines.
 - Logo: the first drawing. Don't touch it.
 - Feelings: the AI picks one per answer in a hidden `[[>>emotion]]` tag. The list is `MOODS` in `index.html`.
-- Reactions: `react` on the `reply` tool. His own small face pops onto the corner of your message, never emoji.
+- Reactions: his own small face pops onto the corner of your message, never emoji.
 - Vault: `Vault.kt`, only on the phone. Key in the Android Keystore, opens with the screen lock, checked natively. Passwords never go to our server, the AI or the chat file.
-- New tools only go to apps that say they know them (`search`, `react`, `vault` in the wish), or older apps stop answering.
-- Web search: Google's own is not free for us (the Live line is refused). `look.ts` uses Exa and Parallel, no key needed. Switched off with `SEARCH` in `live.js` until it is finished.
-- No cloud computers. His browser will run inside the app, and you can take over.
+- New tools only go to apps that say they know them (`can` in the wish), or older apps stop answering.
+- He looks things up with Rocky Browser. `look.ts` is the old search and is not used.
+- No cloud computers.
 - The build runs `design/build.py`, so an APK always has the newest screens.
 - Secret: naming a Rock "Dotmoon" plays `boss`. Never advertise it, and never brag about feelings: people should find them out.
 - Voices: every Rock has one, and it only talks when you press speak or turn on always speak. Under his messages: like (talk like that again), dislike (the opposite), copy, speak.
 - App: `app/` (Tauri 2, Rust engine), screens in `design/app.html` (mock) and `design/live.js` (real), built by `design/build.py`. Server: the `rocks` Supabase function. Chats stay on the phone.
-- Checks: `node tools/app.mjs` (both modes), `python design/shots.py --quick` (every screen), `cargo test` in `app/`, and GitHub's emulators (`.github/workflows/android.yml`, driven by `app/test/drive.mjs`).
+- Checks: `node tools/app.mjs new|web|old` (run all three), `python design/shots.py --quick` (every screen), `cargo test` in `app/`, and GitHub's emulators (`.github/workflows/android.yml`, driven by `app/test/drive.mjs`). Python checks need `CHROMIUM=/opt/pw-browsers/chromium` in the cloud.
 - The Android signing key is never in a repo. DotMoon keeps it. Without it nobody can update the app.
 - Film: `video/film.js`, rendered by `video/film.py`, sound by `video/mix.py` (all ElevenLabs), page versions by `video/web.sh`.
 - Site: `site/`, built with `python3 site/build.py <moonwalk>/docs`. It lives in the Moonwalk repo at `/rocks`; Discover is `docs/discover.js` there.
