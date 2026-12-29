@@ -1,5 +1,5 @@
 """Puts the sounds under the film: python mix.py. Every sound is from ElevenLabs and lives in sounds/. A missing one is named and left out."""
-import pathlib, subprocess
+import pathlib, re, subprocess
 here = pathlib.Path(__file__).parent; UP = 1.08  # Pebble is a small guy, so his voice sits a little higher
 # file, when, how loud (dB), from second, to second, pitch, where (-1 left, 1 right)
 CUES = [
@@ -31,7 +31,10 @@ def main():
     f.append("[0:a]aformat=sample_rates=48000:channel_layouts=stereo,volume='if(lt(t,6.6),.75,if(lt(t,7.3),.75-.75*(t-6.6)/.7,if(lt(t,7.98),0,.85)))':eval=frame[music]")
     f.append(''.join(said) + f'amix=inputs={len(said)}:normalize=0,asplit[said][key]'); f.append('[music][key]sidechaincompress=threshold=0.03:ratio=3.5:attack=12:release=220[bed]'); parts = '[bed][said]'
     if fx: f.append(''.join(fx) + f'amix=inputs={len(fx)}:normalize=0[fx]'); parts += '[fx]'
-    f.append(f'{parts}amix=inputs={3 if fx else 2}:normalize=0,loudnorm=I=-14:TP=-1.2:LRA=11,aresample=48000[out]')
-    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', *inputs, '-filter_complex', ';'.join(f), '-map', '[out]', '-t', '44.6', '-c:a', 'pcm_s16le', str(here / 'out/sound.wav')], check=True)
+    f.append(f'{parts}amix=inputs={3 if fx else 2}:normalize=0,aresample=48000[out]')
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', *inputs, '-filter_complex', ';'.join(f), '-map', '[out]', '-t', '44.6', '-c:a', 'pcm_f32le', str(here / 'out/raw.wav')], check=True)
+    # one gain for the whole film, so the quiet before the strike stays quiet
+    loud = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', subprocess.run(['ffmpeg', '-hide_banner', '-i', str(here / 'out/raw.wav'), '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr)[-1])
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(here / 'out/raw.wav'), '-af', f'volume={-14 - loud:.2f}dB,alimiter=limit=0.84:attack=3:release=60:level=false', '-c:a', 'pcm_s16le', str(here / 'out/sound.wav')], check=True)
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(here / 'out/silent.mp4'), '-i', str(here / 'out/sound.wav'), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-shortest', '-movflags', '+faststart', str(here / 'out/rocks-film.mp4')], check=True); print('mixed', len(cues), 'sounds; still missing:', ', '.join(gone) or 'nothing')
 if __name__ == '__main__': main()
