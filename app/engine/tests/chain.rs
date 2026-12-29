@@ -18,7 +18,8 @@ async fn world() -> (String, Arc<Mutex<Vec<Value>>>) {
             let body = loop { let n = s.read(&mut b).await.unwrap(); if n == 0 { return } got.extend(&b[..n]); let t = String::from_utf8_lossy(&got).into_owned();
                 if let Some((h, rest)) = t.split_once("\r\n\r\n") { let long = h.lines().find_map(|l| l.to_lowercase().strip_prefix("content-length: ").map(|n| n.trim().parse::<usize>().unwrap())).unwrap_or(0); if rest.len() >= long { break (h.to_string(), rest.to_string()) } } };
             let (status, out) = if body.0.contains("/auth/v1/otp") { (200, json!({})) } else if body.0.contains("/auth/v1/token") { (200, json!({ "access_token": "a", "refresh_token": "r", "expires_in": 3600, "user": { "email": "p@x.y", "user_metadata": { "full_name": "Pat Stone" } } })) } else {
-                let w: Value = serde_json::from_str(&body.1).unwrap(); let step = w["step"].as_u64().unwrap(); log.lock().unwrap().push(w);
+                let w: Value = serde_json::from_str(&body.1).unwrap(); if let Some(q) = w["look"].as_str() { let out = json!({ "found": if q == "nothing" { String::new() } else { format!("{q}: sunny") }, "sites": ["yr.no"] }).to_string(); s.write_all(format!("HTTP/1.1 200 X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{out}", out.len()).as_bytes()).await.unwrap(); return }
+                let step = w["step"].as_u64().unwrap(); log.lock().unwrap().push(w);
                 match step { 0 | 2 => (200, json!({ "url": format!("{brain}/{step}"), "hello": { "setup": step }, "model": "gemini-3.8-live" })), 1 => (502, json!({ "more": true })), _ => (410, json!({ "error": "Everyone is asleep." })) } };
             let out = out.to_string(); s.write_all(format!("HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{out}", out.len()).as_bytes()).await.unwrap();
         });
@@ -36,9 +37,13 @@ async fn world() -> (String, Arc<Mutex<Vec<Value>>>) {
                         "loud" => { out.push(json!({ "serverContent": { "outputTranscription": { "text": "Said " } } })); out.push(json!({ "serverContent": { "outputTranscription": { "text": "it." }, "turnComplete": true } })); }
                         "read me" => { out.push(json!({ "serverContent": { "modelTurn": { "parts": [{ "inlineData": { "data": "AAAA" } }] } } })); out.push(json!({ "serverContent": { "turnComplete": true } })); }
                         "slow" => {}
+                        "nod" => out.push(call("reply", json!({ "text": "[[>>nod]]" }))), "ok bye" => out.push(call("reply", json!({ "text": "[[>>love]]", "react": "love" }))), "i fell" => out.push(call("reply", json!({ "text": "[[>>laugh]] Again?", "react": "laugh" }))),
+                        "weather" => out.push(call("search", json!({ "query": "lisbon weather" }))), "nothing" => out.push(call("search", json!({ "query": "nothing" }))),
                         _ => { out.push(call("remember", json!({ "fact": "Has a sister" }))); out.push(call("reply", json!({ "text": format!("[[>>wink]] {t}!") }))); out.push(call("call", json!({ "rock": "Tiny Chef", "message": "eggs?" }))); }
                     } }
                 }
+                // it reads what the search brought back, then writes
+                for r in v["toolResponse"]["functionResponses"].as_array().into_iter().flatten().filter(|r| r["name"] == "search") { let t = r["response"]["result"].as_str().unwrap(); out.push(json!({ "toolCall": { "functionCalls": [{ "id": "s", "name": "reply", "args": { "text": if t.contains("lisbon weather: sunny") { "Sunny." } else { "Found nothing." } } }] } })); }
                 // it only sees a picture that comes inside the message, like the real ones
                 let parts = &v["clientContent"]["turns"][0]["parts"]; if parts[0]["inlineData"]["data"] == "PIC" && parts[0]["inlineData"]["mimeType"] == "image/jpeg" {
                     if v["clientContent"]["turnComplete"] == true { out.push(json!({ "toolCall": { "functionCalls": [{ "id": "p", "name": "reply", "args": { "text": format!("Saw it. {}", parts[1]["text"].as_str().unwrap()) } }] } })); } else { seen = true; }
@@ -82,6 +87,13 @@ async fn a_whole_day() {
     for (voice, answer) in [(vec![], "Saw it. what is this"), (vec!["AAAA".to_string()], "Saw and heard it.")] {
         let got = Mutex::new(vec![]); e.turn("b", &json!({ "rock": "Q" }), Say { text: "what is this".into(), picture: "PIC".into(), voice, ..Default::default() }, |a| got.lock().unwrap().push(a)).await.unwrap(); assert_eq!(got.into_inner().unwrap(), [json!({ "reply": answer })]);
     }
+    // he looks something up, and says so when there is nothing
+    assert_eq!(go(&e, "b", json!({ "rock": "Q" }), "weather").await.1, [json!({ "search": "lisbon weather" }), json!({ "found": ["yr.no"] }), json!({ "reply": "Sunny." })]);
+    assert_eq!(go(&e, "b", json!({ "rock": "Q" }), "nothing").await.1, [json!({ "search": "nothing" }), json!({ "reply": "Found nothing." })]);
+    // he reacts to what you wrote, sometimes without a word
+    assert_eq!(go(&e, "b", json!({ "rock": "Q" }), "ok bye").await.1, [json!({ "react": "love", "also": false })]);
+    assert_eq!(go(&e, "b", json!({ "rock": "Q", "react": true }), "nod").await.1, [json!({ "react": "nod", "also": false })]);
+    assert_eq!(go(&e, "b", json!({ "rock": "Q" }), "i fell").await.1, [json!({ "react": "laugh", "also": true }), json!({ "reply": "[[>>laugh]] Again?" })]);
     // stop means stop
     let late = { let e = e.clone(); tokio::spawn(async move { go(&e, "b", json!({ "rock": "Q" }), "slow").await.0 }) }; tokio::time::sleep(Duration::from_millis(80)).await; e.stop("b"); assert_eq!(late.await.unwrap(), Err("stopped".into()));
 

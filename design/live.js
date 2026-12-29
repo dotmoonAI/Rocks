@@ -30,20 +30,24 @@ if (real) {
   const leaveAll = () => location.reload();
 
   // ---- talking
+  const SEARCH = false;   // it works, but it is not finished: see supabase/functions/rocks/look.ts
   const said2 = m => m[0] === 'ask' ? m[1] + ' (' + m[2].join(' / ') + ')' : (m[6] ? '[a picture] ' : '') + m[1];
-  const record = (r, own) => r.chat.filter(m => m[1] && ['his', 'mine', 'ask'].includes(m[0])).slice(-30).flatMap(m => m[0] === 'mine' ? [{ who: 'Them', text: said2(m) }] : [{ who: m[4] || own, text: said2(m) }, ...(m[3] ? [{ who: 'Them', text: m[3] }] : [])]);
+  const record = (r, own) => r.chat.filter(m => m[1] && ['his', 'mine', 'ask'].includes(m[0])).slice(-30).flatMap(m => m[0] === 'mine' ? [{ who: 'Them', text: said2(m) + (m[7] ? ` (you reacted: ${m[7]})` : '') }] : [{ who: m[4] || own, text: said2(m) }, ...(m[3] ? [{ who: 'Them', text: m[3] }] : [])]);
   const marked = (q, v) => rocks.flatMap(r => r.chat.filter(m => m[0] === 'his' && m[5] === v && (r === q || m[4] === q.name)).map(m => m[1].slice(0, 300))).slice(-8);
-  const wish = (r, q, more) => ({ rock: q.name, team: (r.team ? r.m.map(m => m.of) : solo()).filter(m => m !== q).map(m => m.name).slice(0, 30), notes: me.notes.map(n => n.slice(0, 200)).slice(-60), good: marked(q, 1), bad: marked(q, -1), chat: record(r, q.name), now: new Date().toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }), about: [q.aim, r.team && `You are in the team chat "${r.name}" with ${r.m.map(m => m.name).join(', ')}. Say your part, and bring in the one who knows better.`].filter(Boolean).join('. '), ...more });
+  const wish = (r, q, more) => ({ rock: q.name, team: (r.team ? r.m.map(m => m.of) : solo()).filter(m => m !== q).map(m => m.name).slice(0, 30), notes: me.notes.map(n => n.slice(0, 200)).slice(-60), good: marked(q, 1), bad: marked(q, -1), chat: record(r, q.name), search: SEARCH, react: true, vault: !!window.VaultDoor, now: new Date().toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }), about: [q.aim, r.team && `You are in the team chat "${r.name}" with ${r.m.map(m => m.name).join(', ')}. Say your part, and bring in the one who knows better.`].filter(Boolean).join('. '), ...more });
   const line = (r, q) => r.team ? r.id + '-' + q.id : q.id, note = m => { const t = String(m || '').trim().slice(0, 200); if (!t || me.notes.some(n => n.toLowerCase() === t.toLowerCase())) return false; me.notes.push(t); me.notes = me.notes.slice(-80); return t; };
   const put = (r, m) => { r.chat.push(m); if (here(r)) bubble(m); touch(r); return m; };
   /** One go at the brain: q answers in r's chat. Gives back what he said. */
   const turn = async (r, q, what, more) => {
     const face = r.team ? r.m.find(m => m.of === q) : q, by = r.team || q !== r ? q.name : undefined, token = r.token = {}, out = [], calls = []; let first = true;
     r.now = face; r.liveId = line(r, q); busy(r, true); face.look = null; if (face.actor.name !== 'think') face.actor.play('think');
-    const calm = () => { if (first) { first = false; if (face.actor.name === 'think') face.actor.play('idle'); } }, on = a => {
+    const calm = () => { seeking(r); if (first) { first = false; if (['think', 'search'].includes(face.actor.name)) face.actor.play('idle'); } }, on = a => {
       if (r.token !== token) return;
       if (a.heard && what.mine) { what.mine[1] = a.heard; r.last = a.heard; if (what.mine.d) { what.mine.d.replaceChildren(); words(what.mine.d, a.heard); } save(); }
       else if (a.remember) { if (note(a.remember)) put(r, ['did', 'Remembered']); }
+      else if (a.search) { first = true; if (face.actor.name !== 'search') face.actor.play('search'); seeking(r, String(a.search).slice(0, 80)); }
+      else if (a.found) { const s = a.found.slice(0, 2); if (s.length) put(r, ['did', 'Looked at ' + s.join(' and ')]); }
+      else if (a.react) { calm(); const m = r.chat.findLast(m => m[0] === 'mine'); if (m && REACTS.includes(a.react)) { m[7] = a.react; reacted(r, m); if (!a.also) { out.push(''); face.feel(a.react); } touch(r); } }
       else if (a.reply) { calm(); reply(r, a.reply, null, by); out.push(bareText(a.reply)); touch(r); }
       else if (a.choose) { calm(); const f = moods(a.choose); r.last = bareText(a.choose); put(r, ['ask', r.last, (a.options || []).map(String).slice(0, 4), null, by || null]); if (!here(r)) r.fresh = true; f[0] ? face.feel(f[0]) : face.actor.play('nod'); out.push(r.last); }
       else if (a.call) calls.push(a);
@@ -158,8 +162,27 @@ if (real) {
   $('#team form').onsubmit = e => { e.preventDefault(); const t = hero.r; if (t.m.length < 2) return; t.name = $('#crewname').value.trim() || t.m.map(m => m.name.split(' ')[0]).join(', ').slice(0, 40); if (rocks.includes(t)) return quitCrew(); Object.assign(t, { id: newId(), chat: [['day', Date.now()]], last: 'We are here.' }); rocks.unshift(t); touch(t); $('#crewname').blur(); talk(t); go('chat'); t.actor.play('nod'); after(.8, () => { put(t, ['did', t.m.map(m => m.name).join(', ') + ' rolled in']); }); };
   const oldTick = hooks.tick; hooks.tick = dt => { oldTick(dt); if (screen === 'team') all('#join button').forEach(b => { const r = b.r; r.step(dt); r.paint(r.jc, 70, 62, 35 + nudge(r) * .6, 33, (r.wide ? 15 : 19) * lerp(1, r.scale, .6)); }); };
 
+  // ---- the vault. The phone keeps it and opens it (Vault.kt). The page only gets what it shows
+  let ticket = 0; const asked2 = new Map(); window.VaultSays = (id, ok, what) => { const f = asked2.get(id); asked2.delete(id); f?.[ok ? 0 : 1](what); };
+  const vault = (what, data = {}) => new Promise((f, no) => { if (!window.VaultDoor) return no('no lock'); asked2.set(++ticket, [f, no]); VaultDoor.ask(ticket, what, JSON.stringify(data)); });
+  const WHY = { 'no lock': 'Set a screen lock on your phone first.', broken: "I can't open it on this phone.", locked: 'It locked itself. Open it again.' }, V = $('#vault small'), calmV = V.textContent, tell2 = (t, mood) => { V.textContent = t || calmV; if (mood) hero.r.feel(mood); };
+  const safe = L => { const box = $('#safe'); box.hidden = !L.length; box.replaceChildren(...L.map(x => {
+    const p = document.createElement('p'), one = document.createElement('button'), b = document.createElement('b'), s = document.createElement('small'), i = document.createElement('span'), code = document.createElement('code'), copy = document.createElement('button'), drop2 = document.createElement('button');
+    [one, copy, drop2].forEach(q => q.type = 'button'); one.className = 'one'; i.className = 'in'; b.textContent = x.site; s.textContent = x.user; copy.textContent = 'Copy'; drop2.textContent = 'Delete'; one.append(b, s); i.append(code, copy, drop2); p.append(one, i);
+    const shut3 = () => { p.classList.remove('on'); code.textContent = ''; drop2.textContent = 'Delete'; seat(); };
+    one.onclick = async () => { if (p.classList.contains('on')) return shut3(); all('#safe p.on').forEach(q => q.firstChild.click()); try { code.textContent = await vault('show', { id: x.id }); p.classList.add('on'); hero.r.actor.play('away'); seat(); after(20, shut3); } catch (e) { out2(e); } };
+    copy.onclick = async () => { try { await vault('copy', { id: x.id }); copy.textContent = 'Copied'; after(1.4, () => copy.textContent = 'Copy'); } catch (e) { out2(e); } };
+    drop2.onclick = async () => { if (drop2.textContent !== 'Really?') return drop2.textContent = 'Really?'; try { safe(await vault('drop', { id: x.id })); hero.r.actor.play('nod'); } catch (e) { out2(e); } }; return p; })); seat(); };
+  const adding = on => { $('#lock').hidden = !on; $('#safe').hidden = on || !$('#safe').children.length; $('#vadd').textContent = on ? 'Save it' : 'Add a login'; all('#lock input').forEach(i => i.value = ''); ready2(); if (!on) all('#lock input').forEach(i => i.blur()); seat(); }, ready2 = () => $('#vadd').disabled = !$('#lock').hidden && !($('#vsite').value.trim() && $('#vpass').value);
+  const leaveVault = () => { vault('lock').catch(() => {}); $('#safe').replaceChildren(); adding(false); tell2(); if (hero.r.actor.name === 'away') hero.r.actor.play('idle'); you(); go('you'); }, out2 = e => { if (screen === 'vault') leaveVault(); $('#you h2 small').textContent = WHY[e] || me.user?.email || ''; if (WHY[e]) hero.r.feel('sorry'); };
+  $('#tovault').onclick = async () => { try { const L = await vault('unlock'); adding(false); safe(L); tell2(); go('vault'); hero.r.feel('proud'); } catch (e) { out2(e); } };
+  $('#unvault').onclick = () => $('#lock').hidden ? leaveVault() : adding(false);
+  all('#lock input').forEach((i, n, L) => { i.oninput = ready2; i.onfocus = () => { type(true); hero.r.actor.play(n === 2 ? 'away' : 'idle'); }; i.onblur = () => { type(false); if (hero.r.actor.name === 'away') hero.r.actor.play('idle'); }; i.onkeydown = e => { if (e.key === 'Enter' && n < 2) { e.preventDefault(); L[n + 1].focus(); } }; });
+  $('#vault form').onsubmit = async e => { e.preventDefault(); if ($('#lock').hidden) { adding(true); return $('#vsite').focus(); } const d = { site: $('#vsite').value.trim(), user: $('#vuser').value.trim(), secret: $('#vpass').value }; try { const L = await vault('add', d); adding(false); safe(L); hero.r.actor.play('nod'); } catch (e) { out2(e); } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'vault') leaveVault(); });
+
   // ---- the back button and the edges of the screen. The Android side calls these
-  const back = () => { if (document.querySelector('.pop.on')) return shutPops(); if (screen === 'home') return $('#home').classList.contains('find') && seek(false); ({ make: () => $('#undo').click(), team: () => $('#alone').click(), chat: () => $('#leave').click(), page: () => $('#shut').click(), you: () => $('#home2').click(), off: () => $('#flee').click() })[screen]?.(); };
+  const back = () => { if (document.querySelector('.pop.on')) return shutPops(); if (screen === 'home') return $('#home').classList.contains('find') && seek(false); ({ make: () => $('#undo').click(), team: () => $('#alone').click(), chat: () => $('#leave').click(), page: () => $('#shut').click(), you: () => $('#home2').click(), vault: () => $('#unvault').click(), off: () => $('#flee').click() })[screen]?.(); };
   addEventListener('popstate', () => { back(); if (screen !== 'home' && screen !== 'in') history.pushState({ deep: 1 }, ''); });
   window.Edges = (t, b, keys) => { edge.top = t; edge.bot = keys ? 0 : b; document.documentElement.style.setProperty('--top', t + 'px'); document.documentElement.style.setProperty('--bot', edge.bot + 'px'); if (!keys && body.classList.contains('typing')) document.activeElement?.blur(); seat(); if (screen === 'chat') log.scrollTop = 1e6; };
   if (window.EDGES) Edges(...window.EDGES);

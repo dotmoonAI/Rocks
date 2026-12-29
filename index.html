@@ -88,7 +88,7 @@ const spring = p => p <= 0 ? 0 : 1 - (1 + 7 * p) * Math.exp(-7 * p);            
 const on = (t, a, b, i = .4, o = .5) => spring((t - a) / i) - spring((t - b) / o);
 const steps = (t, list, dur) => list.reduce((v, k, i) => i ? v + (k[1] - list[i - 1][1]) * spring((t - k[0]) / (k[2] || dur)) : k[1], 0);
 const blink = (t, times, len = .24) => times.reduce((o, b) => { const p = (t - b) / len; return p <= 0 || p >= 1 ? o : Math.min(o, p < .4 ? 1 - mj(p / .4) : mj((p - .4) / .6)); }, 1);
-const REST = { x: 0, y: 0, yaw: 0, pitch: 0, roll: 0, lidL: 1, lidR: 1, size: 1, happy: 0, split: 0, orb: 0, d0: 0, d1: 0, d2: 0, top: 0, low: 0, slant: 0, heart: 0, tear: 0 };
+const REST = { x: 0, y: 0, yaw: 0, pitch: 0, roll: 0, lidL: 1, lidR: 1, size: 1, happy: 0, split: 0, orb: 0, d0: 0, d1: 0, d2: 0, top: 0, low: 0, slant: 0, heart: 0, tear: 0, lens: 0 };
 const up = (t, dur, i = .42, o = .5) => on(t, 0, dur - o - .12, i, o), wave = (t, hz, late = 0) => Math.sin((t - late) * TAU * hz);   // a feeling comes in, stays, and lets go
 
 const ANIMS = {
@@ -107,6 +107,15 @@ const ANIMS = {
     return { ...REST, yaw: TAU * whip - .3 * wind, pitch: -.3 * mj(t / .45) * (1 - mj((t - .95) / .4)), roll: -.12 * wind + .1 * mj((t - .75) / .3), x: -.06 * wind + .05 * on(t, .95, 1.2, .3, .4), size: 1 + .05 * wind,
       lidL: o, lidR: o, split: mj((t - .98) / .62), orb: t < 1.16 ? 0 : -TAU * left, d0: d(0), d1: d(1), d2: d(2) };
   } },
+  // Looking something up. He leans in and reads along the lines, one eye big and close as if there was a magnifying glass in front of it. At the end of a page he changes eyes.
+  search: { dur: Infinity, pose(t) {
+    const page = 3.6, n = Math.floor(t / page), u = t - n * page, side = n % 2 ? -1 : 1, was = n ? -side : 0, line = Math.min(2, Math.floor(u / 1.1)), v = u - line * 1.1;
+    const along = u < 3.3 ? -.3 + .6 * mj(v / .86) - .6 * mj((v - .86) / .24) : -.3, down = [-.12, .06, .24], row = lerp(down[line], line < 2 ? down[line + 1] : down[0], mj((v - .86) / .24)), inn = mj(t / .5);
+    const o = 1 - (mj((u - 3.04) / .13) - mj((u - 3.2) / .2));
+    return { ...REST, yaw: along * inn, pitch: row * inn, roll: .06 * along * inn + .05 * lerp(was, side, mj(u / .6)), x: .07 * along * inn, size: 1 + .04 * inn, lens: lerp(was, side, mj(u / .5)) * inn, lidL: o, lidR: o };
+  } },
+  // He turns his back while you type something he should not see.
+  away: { dur: Infinity, pose(t) { const k = mj(t / .7); return { ...REST, yaw: Math.PI * k, roll: .05 * Math.sin(k * Math.PI), y: .012 * Math.sin(t * 1.6) * k }; } },
   // One full turn. The face really goes round the back.
   spin: { dur: 2.3, once: true, pose(t) {
     const wind = on(t, .02, .32, .45, .5), x = clamp((t - .3) / 1.25), turn = mj(1 - Math.pow(1 - x, 1.35)), o = blink(t, [1.5]);
@@ -303,7 +312,7 @@ function draw(c, p, col, gear = {}, view) {
     c.rotate(p.roll); c.beginPath(); c.arc(0, 0, r0, 0, TAU); c.clip();
     for (const side of [-1, 1]) {
       const mid = wrap(p.yaw + side * .38); if (Math.abs(mid) > HALF + .3) continue;    // round the back
-      flat(c, eye(side < 0 ? p.lidL : p.lidR, p.size * show, p.happy, { ...p, side }).map(([x, y]) => {
+      flat(c, eye(side < 0 ? p.lidL : p.lidR, p.size * show * (1 + (side * p.lens > 0 ? .42 : -.2) * Math.abs(p.lens)), p.happy, side * p.lens < 0 ? { ...p, side, top: Math.max(p.top, .15 * Math.abs(p.lens)), low: Math.max(p.low, .1 * Math.abs(p.lens)) } : { ...p, side }).map(([x, y]) => {
         const lon = clamp(mid + x, -HALF, HALF), lat = p.pitch - .06 + y; return [r0 * Math.sin(lon) * Math.cos(lat), r0 * Math.sin(lat)];
       }), col.eye);
     }

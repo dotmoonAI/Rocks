@@ -10,6 +10,7 @@ import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
   private var page: WebView? = null
+  private var vault: Vault? = null
   private var edges = "window.EDGES=[0,0,false]"
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,8 +35,12 @@ class MainActivity : TauriActivity() {
     webView.overScrollMode = WebView.OVER_SCROLL_NEVER
     webView.settings.textZoom = 100
     webView.settings.mediaPlaybackRequiresUserGesture = false
+    vault = Vault(this, webView).also { webView.addJavascriptInterface(it, "VaultDoor") }
     knock(webView)
   }
+
+  /** Out of sight, locked. */
+  override fun onStop() { vault?.lock(); super.onStop() }
 
   /** On a slow phone the page is still loading when the bars are measured, so ask until it has heard. */
   private fun knock(webView: WebView) {
