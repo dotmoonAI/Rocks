@@ -41,7 +41,9 @@ fn stop(rocks: Rocks, id: String) { rocks.stop(&id) }
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .setup(|app| { app.manage(Arc::new(Engine::new(app.path().app_data_dir()?))); Ok(()) })
+        .setup(|app| { let folder = app.path().app_data_dir()?;
+            // The tests build it against a pretend server. The app we ship only knows the real one.
+            app.manage(Arc::new(match option_env!("ROCKS_TEST_SERVER") { Some(at) if cfg!(debug_assertions) => Engine::at(at, folder, 53682), _ => Engine::new(folder) })); Ok(()) })
         .invoke_handler(tauri::generate_handler![start, save, sign_in, never_mind, sign_out, warm, turn, called, stop])
         .run(tauri::generate_context!())
         .expect("Rocks could not start");
