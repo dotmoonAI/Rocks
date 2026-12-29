@@ -6,9 +6,10 @@ FPS = 25; DT = 1 / FPS; SIZE = 90
 typing = lambda sel, text, t, gap=.085: [(t + i * gap, f'App.key({sel!r},{c!r})') for i, c in enumerate(text)]
 tap = lambda t, sel: (t, f'App.tap({sel!r})')
 HOME = "App.list();App.go('home')"; CHAT = "App.list();App.go('home');App.tick(.01);App.open(App.rocks[1]);App.snap()"
-def site(lang, name, ask, answer):  # the clip on the site: name one, meet him, talk, and home again
-    return (f"localStorage.setItem('lang','{lang}');speakIn('{lang}');" + HOME, 18.4, [tap(.9, '#new')] + typing('#name', name, 2.0, .1) + [tap(4.6, '#make [data-h="#ff7eb6"]'), tap(5.9, '#keep'), tap(8.7, '#text'), (8.8, f"App.rocks.find(r=>r.name==={name!r}).answer={answer!r}")]
-        + typing('#text', ask, 9.3, .07) + [tap(9.7 + len(ask) * .07, '#send'), tap(16.2, '#leave')], [.5, 1.6, 3.4, 5.2, 6.6, 8.2, 11, 12.6, 14.4, 16.0, 17.0, 18.3])
+def site(name, ask, answer, last):  # the clip on the site: name one, meet him, talk, and home again
+    said = f"{last!r}.forEach((t,i)=>{{App.rocks[i].last=t}});"; today = [(5.92 + i * .04, "document.querySelectorAll('.did').forEach(d=>{d.textContent=localStorage.lang==='pt'?d.textContent.replace('Today','Hoje'):d.textContent})") for i in range(20)]
+    return (said + HOME, 18.4, [tap(.9, '#new')] + typing('#name', name, 2.0, .1) + [tap(4.6, '#make [data-h="#ff7eb6"]'), tap(5.9, '#keep'), tap(8.7, '#text'), (8.8, f"App.rocks.find(r=>r.name==={name!r}).answer={answer!r}")]
+        + today + typing('#text', ask, 9.3, .07) + [tap(9.7 + len(ask) * .07, '#send'), tap(16.2, '#leave')], [.5, 1.6, 3.4, 5.2, 6.6, 8.2, 11, 12.6, 14.4, 16.0, 17.0, 18.3])
 FILMS = {  # name: (setup, seconds, [(time, js)], stills)
   'login': ("App.intro()", 15.4, [tap(8.8, '#signin'), tap(10.6, '#google')], [.2, 1.6, 3.3, 4.2, 4.9, 5.6, 8.2, 10.2, 11.8, 12.3, 12.9, 15.2]),
   'make': (HOME, 10.6, [tap(.8, '#new')] + typing('#name', 'Space Chef', 2.1, .1) + [tap(5.8, '#make [data-h="#ff7eb6"]'), tap(7.2, '#keep')], [.4, 1.2, 2.0, 2.9, 4.0, 5.2, 6.8, 7.7, 10.4]),
@@ -16,7 +17,7 @@ FILMS = {  # name: (setup, seconds, [(time, js)], stills)
   'team': ("App.rocks[1].chat.at(-1)[3]='Buy it for $80';App.rocks[1].chat.push(['his',\"Done. It's yours.\"]);"+CHAT, 14.4, [(0, "App.rocks[1].answer='It is up. rocks.bot'"), tap(.7, '#plus'), tap(1.7, '[data-a=call]'), tap(3.2, '[data-n="Bug Hunter"]')] + typing('#text', 'put the site up', 4.0, .07) + [tap(5.5, '#send')], [.5, 1.4, 2.6, 3.9, 5.3, 6.4, 6.9, 7.7, 9.2, 10.8, 11.8, 12.8, 14.2]),
   'chat': (CHAT, 16.0, [tap(1.3, '[data-o^=Buy]'), tap(8.6, '#text')] + typing('#text', 'now draw me a logo', 9.3, .07) + [(8.8, "App.rocks[1].answer='Sure. Flat and round, like me?'"), tap(10.9, '#send')], [.2, 2.2, 3.2, 4.0, 5.2, 7.8, 10.6, 11.7, 13.4, 15.8]),
   'page': (CHAT, 9.6, [tap(.9, '#who'), tap(3.0, '#page [data-h="#ff5f57"]'), tap(4.3, '[data-w=glasses]'), tap(5.5, '[data-w=brush]'), tap(7.0, '#shut')], [.3, 1.4, 2.8, 4.1, 5.2, 6.8, 7.6, 9.4]),
-  'site-en': site('en', 'Space Chef', 'what are we eating tonight', 'Crater soup. Needs salt.'), 'site-pt': site('pt', 'Chef Espacial', 'o que tem pra janta', 'Sopa de cratera. Falta sal.'),
+  'site-en': site('Space Chef', 'what are we eating tonight', 'Crater soup. Needs salt.', ['Three things today.', 'Purple. Trust me.', 'One bug left. I can hear him.', 'Fixing the build', 'Rice, eggs, broccoli. Easy.', 'nah', 'Found it. It was you.', 'Beach day. Take water.']), 'site-pt': site('Chef Espacial', 'o que tem pra janta', 'Sopa de cratera. Falta sal.', ['Três coisas hoje.', 'Roxo. Confia.', 'Falta um bug. Tô ouvindo ele.', 'Consertando', 'Arroz, ovo, brócolis. Fácil.', 'nem', 'Achei. Foi você.', 'Dia de praia. Leva água.']),
   'offline': ("App.list();App.offline(App.rocks[7]);App.snap()", 14, [tap(3.6, '#roll'), (11.2, 'window.bot=false')], [.4, 1.6, 3.0, 4.4, 6, 7.4, 8.6, 10, 12.3, 13.8]),
 }
 STEP = """dt=>{App.tick(dt);
@@ -28,7 +29,7 @@ def film(job):
     with sync_playwright() as pw:
         b = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'), args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader'])
         pg = b.new_page(viewport={'width': 360, 'height': 802}, device_scale_factor=2); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and errs.append(m.text))
-        pg.add_init_script("let s=7;Math.random=()=>(s=(s*16807)%2147483647)/2147483647"); pg.route('**fonts.g*', lambda r: r.abort()); pg.goto(url)
+        pg.add_init_script("let s=7;Math.random=()=>(s=(s*16807)%2147483647)/2147483647"); pg.add_init_script(f"localStorage.setItem('lang','{name[5:] if name[:5] == 'site-' else 'en'}')"); pg.route('**fonts.g*', lambda r: r.abort()); pg.goto(url)
         pg.evaluate('App.manual=true;window.bot=true'); pg.evaluate('()=>{' + setup + '}')
         if name != 'login': [pg.evaluate(STEP, .1) for _ in range(9)]
         acts = sorted(acts, key=lambda a: a[0])
