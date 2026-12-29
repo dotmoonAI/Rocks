@@ -36,6 +36,7 @@ class MainActivity : TauriActivity() {
     webView.settings.textZoom = 100
     webView.settings.mediaPlaybackRequiresUserGesture = false
     vault = Vault(this, webView).also { webView.addJavascriptInterface(it, "VaultDoor") }
+    webView.addJavascriptInterface(Browser(this, webView), "WebDoor")
     knock(webView)
   }
 

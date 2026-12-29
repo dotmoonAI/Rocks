@@ -84,7 +84,7 @@ const n = { type: 'INTEGER', description: 'The number in front of it, from the n
 const MOVES = [
   tool('go', 'Open a page.', { address: text('A web address you know for sure, or plain words to search the web for') }),
   tool('tap', 'Tap a link, button, box or option.', { number: n }),
-  tool('write', 'Replace what is in a field.', { number: n, text: text('What to write'), enter: { type: 'BOOLEAN', description: 'Press enter afterwards, like in a search box' } }),
+  tool('write', 'Replace what is in a field, or pick an option in a choice.', { number: n, text: text('What to write, or the option'), enter: { type: 'BOOLEAN', description: 'Press enter afterwards, like in a search box' } }),
   tool('scroll', 'Move the page to see more.', { way: { type: 'STRING', enum: ['down', 'up'] } }),
   { name: 'back', description: 'Go back to the page before.' },
   tool('ask', 'Give the browser to the person, for something only they can do: sign in, a password, a code, a captcha, paying, or a choice you cannot make for them. You get it back when they are done.', { why: text('What they have to do, in a few words') }),

@@ -1,0 +1,86 @@
+// ---- Rocky Browser. The website is a view of its own on top of this page (Browser.kt), and this is everything around it.
+// You can use it yourself. A Rock can borrow it, one at a time, and then Live is his hands. You can always take it back.
+const web = { url: '', title: '', loading: false, by: null, need: null, held: null, doing: '', lately: [] }, WEB = !real || !!window.WebDoor, HANDS = /*HANDS*/'';
+let webTicket = 0; const webAsked = new Map(); window.WebSays = (id, ok, v) => { const f = webAsked.get(id); webAsked.delete(id); f?.[ok ? 0 : 1](v); };
+const door2 = (what, data = {}) => new Promise((f, no) => { if (!window.WebDoor) return f(null); webAsked.set(++webTicket, [f, no]); WebDoor.ask(webTicket, what, JSON.stringify(data)); });
+const inPage = async (what, a = {}) => { const back = await door2('run', { js: `(${HANDS})(${JSON.stringify(what)},${JSON.stringify(a)})` }); return JSON.parse(JSON.parse(back)); };
+const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } }, zz = s => new Promise(f => setTimeout(f, s * 1000));
+/** What you type: an address, or words to look for. */
+const addressOf = t => { t = t.trim(); if (/^https?:\/\//i.test(t)) return t.replace(/^http:/i, 'https:'); if (!/\s/.test(t) && /^[\w-]+(\.[\w-]+)+([/?#:].*)?$/.test(t)) return 'https://' + t; return 'https://duckduckgo.com/?q=' + encodeURIComponent(t); };
+const closedDoor = u => /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[)|\.(local|localhost|internal|lan)$/i.test(hostOf(u)) || !hostOf(u).includes('.');       // your own network is nobody's business
+
+const seatWeb = () => { const on = screen === 'web' && !!web.url, b = $('#site').getBoundingClientRect(); door2('place', on ? { on, x: b.left, y: b.top, w: b.width, h: b.height, r: 26 } : { on: false }).catch(() => {}); };
+const webHead = () => { const b = $('#hub').getBoundingClientRect(), a = app.getBoundingClientRect(); return [b.left - a.left + 27, b.top - a.top + b.height / 2]; };
+/** Everything around the website, for who is driving right now. */
+const webBar = () => {
+  const { by, need, held } = web, his = !!by && !held && !need, w = $('#web').classList; w.toggle('site', !!web.url); w.toggle('his', !!by); w.toggle('load', web.loading && !by);
+  const say = need ? need.text : held ? 'Your turn. He waits.' : web.doing; $('#webtext').textContent = by ? say : ''; const yes = $('#webyes'), no = $('#webno'), i = $('#webat');
+  yes.hidden = !by; yes.textContent = need ? (need.sure ? 'Yes' : 'Done') : held ? 'Give back' : 'Take over'; no.setAttribute('aria-label', need ? 'No' : by ? 'Stop him' : 'Close'); i.hidden = !!by; if (document.activeElement !== i) i.value = hostOf(web.url);
+  $('#site').textContent = web.url ? '' : ''; door2('hold', { on: his || !!need?.sure }).catch(() => {});
+  $('#rocky b').textContent = by ? (need ? `${by.q.name} needs you` : by.q.name + (hostOf(web.url) ? ' is on ' + hostOf(web.url) : ' is on it')) : 'Rocky Browser'; $('#rocky').classList.toggle('busy', !!by); $('#rocky').style.setProperty('--c', by ? by.q.body : '#fff'); $('#rocky').style.setProperty('--e', by ? eyeOn(by.q.body) : '#17171a');
+  if (screen === 'web') { seat(); seatWeb(); }
+};
+window.WebTells = (what, v) => {
+  if (what === 'start') { web.loading = true; web.url = v; } else if (what === 'done') { web.loading = false; web.title ||= hostOf(v); lately(); } else if (what === 'url') { if (v !== 'about:blank') web.url = v; } else if (what === 'title') web.title = v;
+  else if (what === 'part') return void $('#hub').style.setProperty('--part', web.loading ? Number(v) / 100 : 0); else if (what === 'gone') { web.url = ''; web.loading = false; } else if (what === 'file') { if (!web.by) $('#webat').value = 'No downloads yet'; return; }
+  webBar();
+};
+const lately = () => { const h = hostOf(web.url); if (!h || h === 'duckduckgo.com' || web.by) return; web.lately = [{ host: h, name: web.title.slice(0, 60) || h, url: new URL(web.url).origin }, ...web.lately.filter(x => x.host !== h)].slice(0, 6); hooks.saved?.(); };
+const visit = async t => { const u = addressOf(t); web.url = u; web.title = ''; web.loading = true; webBar(); await door2('go', { url: u }).catch(() => { web.loading = false; }); seatWeb(); };
+const starts = () => { $('#where2').value = ''; $('#lately').hidden = !web.lately.length; $('#lately').replaceChildren(...web.lately.slice(0, 4).map(x => { const b = document.createElement('button'), i = document.createElement('i'), s = document.createElement('span'); b.type = 'button'; i.textContent = x.host[0].toUpperCase(); s.textContent = x.host; b.append(i, s); b.onclick = () => visit(x.url); return b; })); };
+/** Rolls in from where he was: the pill at home, or the top of his chat. */
+const toWeb = (r, from2) => { if (from2) Object.assign(hero, { ...from2, vx: 0, vy: 0, vR: 0 }); hero.r = r; hero.hide = false; starts(); go('web'); webBar(); if (!web.url) r.feel('curious'); };
+const offWeb = () => {
+  const by = web.by; $('#webat').blur(); $('#where2').blur(); if (by) { const r = by.r; hero.r = r; talk(r); go('chat'); return; }
+  const r = hero.r; list(); go('home'); if (!r.cv?.isConnected) return hero.hide = true; const [x, y] = rowSpot(r); Object.assign(hero, { tx: x, ty: y, tR: rowR(r) }); after(.8, () => { if (screen === 'home') hero.hide = true; });
+};
+const shutSite = () => { web.url = web.title = ''; web.loading = false; door2('shut').catch(() => {}); starts(); webBar(); seat(); };
+const webBack = async () => { if (web.by || !web.url) return offWeb(); if (!await door2('back').catch(() => false)) shutSite(); };
+$('#rocky').onclick = () => { const r = web.by?.q || rocks.filter(q => !q.team)[0]; toWeb(r, { x: W() / 2, y: H() - 60, R: 8 }); };
+$('#unweb').onclick = offWeb; $('#webback').onclick = webBack;
+$('#start').onsubmit = e => { e.preventDefault(); const v = $('#where2').value; if (!v.trim()) return $('#where2').focus(); $('#where2').blur(); visit(v); };
+$('#webbar').onsubmit = e => { e.preventDefault(); const v = $('#webat').value; $('#webat').blur(); if (v.trim()) visit(v); };
+$('#where2').onfocus = () => type(true); $('#where2').onblur = () => type(false); $('#where2').oninput = e => { const r = hero.r; r.look = [clamp(e.target.value.length / 30 - .3, -.3, .4), .4]; drop(r.lk); r.lk = after(.9, () => r.look = null); };
+$('#webat').onfocus = e => { type(true); e.target.value = web.url; setTimeout(() => e.target.select(), 30); }; $('#webat').onblur = () => { type(false); webBar(); };
+$('#webno').onclick = () => { if (web.need) return web.need.end(false); if (web.by) return web.by.stop(); shutSite(); };
+$('#webyes').onclick = () => { if (web.need) return web.need.end(true); if (web.held) { const f = web.held.f; web.held = null; webBar(); return f(); } if (web.by) { let f; const p = new Promise(g => { f = g; }); web.held = { p, f }; web.touched = true; web.by.q.actor.play('nod'); webBar(); } };
+$('#hub').onclick = e => { if (e.target === $('#hub') && !web.by) $('#webat').focus(); };
+
+// ---- a Rock on the job. Live says the next move, this does it and tells how the page looks now
+const RISK = /\b(buy|pay|purchase|place (your |my )?order|order (now|and pay)|check ?out|subscribe|book|reserve|send|post|publish|submit|tweet|reply|share|delete|remove|cancel|confirm|donate|transfer|sign up|register|comprar|pagar|encomendar|finalizar|assinar|reservar|enviar|publicar|apagar|eliminar|excluir|cancelar|confirmar|doar|acheter|payer|commander|envoyer|supprimer|réserver|kaufen|bezahlen|bestellen|senden|löschen|buchen|acquista|paga|invia|elimina)\b/i;
+let webLine = Promise.resolve();
+/** Something only you can say or do. You can answer here or in the chat. */
+const askYou = (text, sure) => new Promise(f => {
+  const { r, q } = web.by, m = ['ask', text, sure ? ['Yes', 'No', 'Show me'] : ['Open Rocky Browser', 'Skip it'], null, r.team ? q.name : null];
+  const need = web.need = { text, sure, m, r, end(ok) { if (web.need !== need) return; web.need = null; m[3] ||= sure ? (ok ? 'Yes' : 'No') : ok ? 'Open Rocky Browser' : 'Skip it'; hooks.saved?.(); webBar(); f(ok); } };
+  r.last = text; hooks.put(r, m); if (screen !== 'chat' || hero.r !== r) r.fresh = true; q.feel('worried'); webBar();
+});
+/** What you chose in the chat. True when it was about the browser. */
+const toldWeb = (r, o) => { const n = web.need; if (!n || n.r !== r || r.chat.findLast(m => m[0] === 'ask') !== n.m) return false; if (o === 'Show me' || o === 'Open Rocky Browser') { n.m[3] = null; after(.3, () => { toWeb(web.by.q, { x: hero.x, y: hero.y, R: hero.R }); }); } else n.end(o === 'Yes'); return true; };
+const settled = async () => { await zz(.45); for (let i = 0; i < 60 && web.loading; i++) await zz(.15); await zz(.35); };
+const pageNow = async () => { if (!web.url) return 'An empty tab.'; for (let i = 0; i < 4; i++) { try { return (await inPage('look')).text; } catch { await zz(.6); } } return `Address: ${web.url}\nThe page did not load.`; };
+const move = async (what, a, seen) => {
+  const { q } = web.by, doing = t => { web.doing = t; hooks.seek(web.by.r, t); webBar(); };
+  if (web.held) { await web.held.p; } if (web.touched) { web.touched = false; await settled(); return 'The person used the browser for a moment and gave it back. Your move was not made. Look at the page again.'; }
+  if (what === 'go') { const u = addressOf(String(a.address || '')); if (closedDoor(u)) return 'You may not open that address.'; const word = u.startsWith('https://duckduckgo.com/?q='); doing(word ? `Looking for ${String(a.address).slice(0, 50)}` : 'Going to ' + hostOf(u)); await visit(u); await settled(); if (!word) seen.add(hostOf(web.url)); return ''; }
+  if (what === 'back') { doing('Going back'); const ok = await door2('back'); await settled(); return ok ? '' : 'There is no page before this one.'; }
+  if (what === 'ask') { doing('Needs you'); const ok = await askYou(String(a.why || 'I need you for a second.').slice(0, 160)); web.touched = false; await settled(); return ok ? 'The person did something and gave the browser back.' : 'The person does not want to do that. Finish without it, or call done.'; }
+  if (what === 'scroll') { doing('Reading ' + hostOf(web.url)); const b = await inPage('scroll', a); await zz(.6); return b.no || ''; }
+  const it = await inPage('what', a); if (it.no) return it.no; const word = String(it.word || '').slice(0, 40);
+  // The rule is not only in his head. It is here.
+  const risky = what === 'tap' ? !it.go && !it.search && (RISK.test(it.word) || (it.send && it.post)) : !!a.enter && !it.search && it.post; if (it.yours && what === 'tap') return 'That field belongs to the person. Use ask.';
+  if (risky && !await askYou(what === 'tap' ? `Tap “${word || 'the button'}” on ${hostOf(web.url)}?` : `Send “${String(a.text).slice(0, 80)}” on ${hostOf(web.url)}?`, true)) return 'The person said no to that. Do not try it again.';
+  if (web.touched) { web.touched = false; await settled(); return 'The person used the browser for a moment. Your move was not made. Look at the page again.'; }
+  doing(what === 'tap' ? (word ? `Tapping “${word}”` : 'Tapping') : `Writing “${String(a.text || '').slice(0, 40)}”`); q.look = null; const b = await inPage(what, a); await settled(); if (hostOf(web.url)) seen.add(hostOf(web.url)); return b.no || '';
+};
+/** One job. Gives back what the hands found. */
+const browse = (r, q, face, job2, ask) => webLine = webLine.catch(() => {}).then(async () => {
+  let off = false; const seen = new Set(), tell = new shell.Channel(), by = web.by = { r, q, face, stop() { off = true; web.need?.end(false); web.held?.f(); ask('stop', { id: 'web' }); } }; let end = '';
+  Object.assign(web, { need: null, held: null, touched: false, doing: 'On it' }); webBar(); if (face.actor.name !== 'search') face.actor.play('search'); hooks.seek(r, 'Rocky Browser');
+  tell.onmessage = async a => { if (a.done !== undefined) { end = a.done; return; } if (!a.hand || off) return; if (!['search', 'worried'].includes(face.actor.name)) face.actor.play('search'); let how = ''; try { how = await move(a.hand, a.args || {}, seen); } catch { how = 'That did not work.'; } if (off || web.by !== by) return; const page = await pageNow(); if (!off) ask('did', { id: 'web', call: a.id, how: (how ? how + '\n\n' : '') + page }).catch(() => {}); };
+  try { await ask('hands', { id: 'web', wish: { hands: true, now: new Date().toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }) }, job: job2, page: await pageNow(), tell }); await zz(.05); return { end, seen: [...seen].filter(h => h !== 'duckduckgo.com') }; }
+  finally { if (web.by === by) { web.need?.end(false); Object.assign(web, { by: null, need: null, held: null, doing: '' }); hooks.seek(r); webBar(); } }
+});
+hooks.seated = () => { if (screen === 'web') requestAnimationFrame(seatWeb); };
+if (!real) { web.lately = [{ host: 'moonwalk.dev', url: 'https://moonwalk.dev' }, { host: 'wikipedia.org', url: 'https://wikipedia.org' }]; }
+$('#rocky').hidden = !WEB; webBar();

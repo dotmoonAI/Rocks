@@ -22,3 +22,4 @@
 
 # The page calls the vault by name.
 -keepclassmembers class com.dotmoon.rocks.Vault { @android.webkit.JavascriptInterface <methods>; }
+-keepclassmembers class com.dotmoon.rocks.Browser { @android.webkit.JavascriptInterface <methods>; }
