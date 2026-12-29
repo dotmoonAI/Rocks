@@ -33,7 +33,7 @@ impl Engine {
 
     fn asks(&self, how: reqwest::RequestBuilder, url: &str, key: &str) -> reqwest::RequestBuilder {
         if key.is_empty() { return how }
-        match host(url).as_str() { "generativelanguage.googleapis.com" => how.header("x-goog-api-key", key), "api.anthropic.com" => how.header("x-api-key", key).header("anthropic-version", "2023-06-01").bearer_auth(key), _ => how.bearer_auth(key) }
+        match host(url).as_str() { "api.anthropic.com" => how.header("x-api-key", key).header("anthropic-version", "2023-06-01").bearer_auth(key), _ => how.bearer_auth(key) }
     }
 
     /// Knocks, and gives back the address that answers and every model it has.
