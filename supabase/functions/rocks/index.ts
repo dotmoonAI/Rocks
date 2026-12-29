@@ -8,7 +8,7 @@ import { talk, type Talk } from './talk.ts';
 
 const env = (n: string, or = '') => Deno.env.get(n) || or;
 // How many times a day one person can use our brain, voice or browser hands. What runs on your own key never comes here, so it never counts.
-const LIMIT = Number(env('ROCKS_DAILY_LIMIT', '200'));
+const LIMIT = Number(env('ROCKS_DAILY_LIMIT', '600'));
 const secret = (() => { try { return Object.values(JSON.parse(env('SUPABASE_SECRET_KEYS', '{}')))[0] as string; } catch { return ''; } })() || env('SUPABASE_SERVICE_ROLE_KEY');
 const db = createClient(env('SUPABASE_URL'), secret, { auth: { persistSession: false, autoRefreshToken: false } });
 const no = (status: number, error: string, more = false) => Response.json({ error, more }, { status });
