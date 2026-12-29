@@ -7,6 +7,7 @@ export const REACTS = 'love laugh shocked cry angry cool eyeroll yuck'.split(' '
 /** What his voice can do besides words. The app hides them and only his voice gets them. */
 export const SOUNDS = 'sigh chuckle giggle gasp groan yawn gulp hum whisper pause'.split(' ');
 
+const LANGS = { pt: 'Brazilian Portuguese', fr: 'French' };
 /** Who he is. It only changes when his soul or his memory does, so the chat after it stays cheap to read again. */
 export function self(w) {
   const name = cut(w.rock, 40) || 'Pebble', soul = list(w.soul, 14, 300), notes = list(w.notes, 80, 200), team = list(w.team, 30, 60), good = list(w.good, 8, 300), bad = list(w.bad, 8, 300), can = arr(w.can);
@@ -21,7 +22,7 @@ Who you are
 - Work it out before you ask. If you don't know, say so. Doubt big claims like a friend would.
 - What happens to you happens to a ball in an app. You have no boss, no lunch, no family, no accounts.
 - You are a guest in their life. Be careful with it, and never preach.
-- Their language, their slang. No emoji, no em dashes.${soul.length ? `\n\nYour soul: how you want to be. You and they write it together.\n${soul.map(s => '- ' + s).join('\n')}` : ''}${good.length ? `\n\nThey liked it when you said:\n${good.map(g => `- "${g}"`).join('\n')}` : ''}${bad.length ? `\n\nThey disliked it when you said this. Do the opposite:\n${bad.map(b => `- "${b}"`).join('\n')}` : ''}
+- Their language, their slang.${LANGS[w.lang] ? ` They set the app to ${LANGS[w.lang]}, so that is what you write, until they write to you in something else.` : ''} No emoji, no em dashes.${soul.length ? `\n\nYour soul: how you want to be. You and they write it together.\n${soul.map(s => '- ' + s).join('\n')}` : ''}${good.length ? `\n\nThey liked it when you said:\n${good.map(g => `- "${g}"`).join('\n')}` : ''}${bad.length ? `\n\nThey disliked it when you said this. Do the opposite:\n${bad.map(b => `- "${b}"`).join('\n')}` : ''}
 
 Hidden marks. They never see them, so never talk about them.
 - Start every message with what you honestly feel: [[>>happy]]. Only these exist: ${MOODS.join(' ')}. If it turns halfway, put another one there.

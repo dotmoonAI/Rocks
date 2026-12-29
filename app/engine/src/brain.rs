@@ -25,6 +25,12 @@ impl Engine {
         self.post(&json!({ "warm": true }), 10).await?; *self.woken.lock().unwrap() = Some(Instant::now()); Ok(())
     }
 
+    /// How much of today is used up, for the bar in settings.
+    pub async fn usage(&self) -> Result<Value, String> { self.post(&json!({ "usage": true }), 10).await }
+
+    /// The first time in: your language, and the code of the friend who sent you.
+    pub async fn join(&self, lang: &str, friend: &str) -> Result<Value, String> { self.post(&json!({ "join": { "lang": lang, "friend": friend } }), 15).await }
+
     /// One turn: you say something, he does something. `tell` hears about it as it happens.
     pub async fn turn(&self, id: &str, wish: &Value, say: Say, tell: impl Fn(Act)) -> Result<(), String> {
         let slot = self.slot(id); let stop = slot.stop.notified(); tokio::pin!(stop); stop.as_mut().enable();

@@ -7,8 +7,8 @@ import { door, plan, type Wish } from './door.ts';
 import { talk, type Talk } from './talk.ts';
 
 const env = (n: string, or = '') => Deno.env.get(n) || or;
-// How many messages a day one person can send. This only stops a runaway: the money has its own limit in talk.ts.
-const LIMIT = Number(env('ROCKS_DAILY_LIMIT', '600'));
+// How many times a day one person can use our brain, voice or browser hands. What runs on your own key never comes here, so it never counts.
+const LIMIT = Number(env('ROCKS_DAILY_LIMIT', '200'));
 const secret = (() => { try { return Object.values(JSON.parse(env('SUPABASE_SECRET_KEYS', '{}')))[0] as string; } catch { return ''; } })() || env('SUPABASE_SERVICE_ROLE_KEY');
 const db = createClient(env('SUPABASE_URL'), secret, { auth: { persistSession: false, autoRefreshToken: false } });
 const no = (status: number, error: string, more = false) => Response.json({ error, more }, { status });
@@ -19,9 +19,14 @@ Deno.serve(async request => {
     const token = request.headers.get('authorization')?.replace(/^Bearer /i, ''), { data } = token ? await db.auth.getClaims(token) : { data: null };
     if (!data?.claims?.sub || data.claims.role !== 'authenticated') return no(401, 'Sign in again.');
     const raw = await request.text(); if (raw.length > 4_000_000) return no(413, 'That is too much at once.');
-    let wish: Wish & { talk?: Talk; warm?: unknown; plan?: unknown }; try { wish = JSON.parse(raw) ?? {}; } catch { return no(400, 'I could not read that.'); }
+    let wish: Wish & { talk?: Talk; warm?: unknown; plan?: unknown; usage?: unknown; join?: { lang?: unknown; friend?: unknown } }; try { wish = JSON.parse(raw) ?? {}; } catch { return no(400, 'I could not read that.'); }
     if (wish.warm === true) return Response.json({ ok: true });
-    const spend = () => db.rpc('app_spend', { person: data.claims.sub, which: 'rocks', ceiling: LIMIT }), full = 'That is all for today. Back tomorrow.';
+    const person = data.claims.sub;
+    // For the bar in settings, and whether they are new here. Looking is free. The day is over at midnight UTC.
+    if (wish.usage === true) { const { data: me, error } = await db.rpc('rocks_me', { person, base: LIMIT }); if (error) throw new Error(error.message); return Response.json({ ...me, again: Date.parse(new Date().toISOString().slice(0, 10)) + 864e5 }); }
+    // The first time in: their language, and maybe the code of the friend who sent them. That friend gets double for 5 weeks.
+    if (wish.join && typeof wish.join === 'object') { const { data: me, error } = await db.rpc('rocks_join', { person, speaks: String(wish.join.lang ?? 'en').slice(0, 2), friend: String(wish.join.friend ?? '').slice(0, 12) }); if (error) throw new Error(error.message); return Response.json(me); }
+    const spend = () => db.rpc('rocks_spend', { person, base: LIMIT }), full = 'That is all for today. Back tomorrow.';
     if (wish.talk && typeof wish.talk === 'object') {
       const count = await spend(); if (count.error) throw new Error(count.error.message); if (count.data === null) return no(429, full);
       const back = await talk(wish.talk);

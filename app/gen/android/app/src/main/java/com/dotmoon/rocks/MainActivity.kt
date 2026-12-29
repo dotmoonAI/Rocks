@@ -1,7 +1,9 @@
 package com.dotmoon.rocks
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -37,7 +39,16 @@ class MainActivity : TauriActivity() {
     webView.settings.mediaPlaybackRequiresUserGesture = false
     vault = Vault(this, webView).also { webView.addJavascriptInterface(it, "VaultDoor") }
     webView.addJavascriptInterface(Browser(this, webView), "WebDoor")
+    webView.addJavascriptInterface(Share(), "ShareDoor")
     knock(webView)
+  }
+
+  /** The phone's own share sheet, for inviting somebody. */
+  inner class Share {
+    @JavascriptInterface
+    fun send(text: String) = runOnUiThread {
+      startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+    }
   }
 
   /** Out of sight, locked. */

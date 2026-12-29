@@ -22,6 +22,8 @@ async fn world() -> (String, Arc<Mutex<Vec<Value>>>) {
                 let w: Value = serde_json::from_str(&body.1).unwrap(); log.lock().unwrap().push(w.clone());
                 if head.starts_with("post /v1/chat/completions") { assert!(head.contains("bearer good")); (200, json!({ "choices": [{ "message": { "content": format!("[[>>wink]] own {}", w["messages"][0]["content"].as_str().unwrap()) } }] })) }
                 else if head.starts_with("post /v1beta/auth_tokens") { if head.contains("x-goog-api-key: aq.good") { (200, json!({ "name": "auth_tokens/x" })) } else { (400, json!({ "error": { "details": [{ "reason": "API_KEY_INVALID" }] } })) } }
+                else if w["join"].is_object() { (200, json!({ "code": "ABC234", "thanked": w["join"]["friend"] == "PAL" })) }
+                else if w["usage"] == true { (200, json!({ "used": 3, "limit": 200 })) }
                 else if w["plan"] == true { (200, json!({ "model": "gemini-3.8-live", "setup": {} })) } else
                 if w["warm"] == true { (200, json!({ "ok": true })) } else if w["talk"].is_object() {
                     let t = w["talk"]["text"].as_str().unwrap(); if t == "slow" { tokio::time::sleep(Duration::from_secs(9)).await; }
@@ -121,6 +123,7 @@ async fn your_own_brain() {
     let (server, asked) = world().await; let f = folder("own"); let e = Engine::at(&server, &f, 0);
     std::fs::write(f.join("session"), json!({ "user": {}, "refresh": "r" }).to_string()).unwrap();
     assert_eq!(e.mine(), json!({ "on": "rocks", "url": "", "model": "", "key": false, "google": false }));
+    assert_eq!(e.join("pt", "PAL").await.unwrap()["thanked"], true); assert_eq!(e.usage().await.unwrap()["used"], 3);
     assert_eq!(e.find(&server, "bad").await, Err("That key was not accepted.".into()));
     let there = e.find(&server, "good").await.unwrap(); assert_eq!(there, json!({ "url": format!("{server}/v1"), "models": ["llama"] }));
     assert!(e.choose(&json!({ "on": "key", "url": "http://example.com/v1", "model": "x", "key": "k" })).is_err(), "no key without https");
