@@ -15,10 +15,11 @@ const SHARP = ['gemini-3.1-flash-live-preview', ...MODELS.filter(m => m !== 'gem
 const row = (w: Wish) => w.hands === true && w.eyes === true ? SHARP : MODELS;
 
 const cut = (v: unknown, n: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
-export type Wish = { step?: unknown; rock?: unknown; about?: unknown; team?: unknown; notes?: unknown; good?: unknown; bad?: unknown; read?: unknown; voice?: unknown; chat?: unknown; now?: unknown; called?: unknown; search?: unknown; look?: unknown; react?: unknown; vault?: unknown; hands?: unknown; eyes?: unknown; ears?: unknown };
+export type Wish = { step?: unknown; rock?: unknown; about?: unknown; team?: unknown; notes?: unknown; good?: unknown; bad?: unknown; read?: unknown; voice?: unknown; chat?: unknown; now?: unknown; called?: unknown; search?: unknown; look?: unknown; react?: unknown; vault?: unknown; hands?: unknown; eyes?: unknown; desk?: unknown; ears?: unknown };
 
 // What he can feel. The app plays it on his face, so the names have to match the ones in index.html.
 import { MOODS } from './mind.js';
+import { desk } from './desk.ts';
 export { MOODS };
 export const VOICES = 'Puck Charon Kore Fenrir Leda Orus Aoede Zephyr Callirrhoe Autonoe Enceladus Iapetus Umbriel Algieba Despina Erinome Algenib Rasalgethi Laomedeia Achernar Alnilam Schedar Gacrux Pulcherrima Achird Zubenelgenubi Vindemiatrix Sadachbia Sadaltager Sulafat'.split(' ');
 const list = (v: unknown, n: number, long: number) => (Array.isArray(v) ? v : []).slice(-n).map(x => cut(x, long)).filter(Boolean);
@@ -73,7 +74,7 @@ const SEARCH = tool('search', 'Look something up on the web. The results come ba
 const CALL = tool('call', 'Bring another Rock into this chat to do one thing.', { rock: text('His exact name'), message: text('What you ask him, with everything he needs to know') });
 
 /** What the model is set up with. All of it is locked into the pass, so the app cannot change it. */
-export const setup = (model: string, w: Wish) => w.read === true ? reading(model, w) : w.hands === true ? w.eyes === true ? eyes(model, w) : hands(model, w) : w.ears === true ? ears(model) : ({
+export const setup = (model: string, w: Wish) => w.read === true ? reading(model, w) : w.hands === true ? w.desk === true ? desk(model, cut(w.now, 60) || new Date().toISOString()) : w.eyes === true ? eyes(model, w) : hands(model, w) : w.ears === true ? ears(model) : ({
   model: 'models/' + model,
   generationConfig: { responseModalities: ['AUDIO'] },
   systemInstruction: { parts: [{ text: character(w) }] },
@@ -181,7 +182,7 @@ const reading = (model: string, w: Wish) => ({
 });
 
 /** For who brings their own Google key: what the model is set up with, and no pass. Their key never comes here. */
-export const plan = (step: number, w: Wish) => { const model = row(w)[step]; return model ? { status: 200, model, setup: setup(model, w) } : { status: 410 }; };
+export const plan = (step: number, w: Wish) => { const model = row(w)[step]; return model ? { status: 200, desk: w.desk === true, model, setup: setup(model, w) } : { status: 410 }; };
 
 export async function door(step: number, w: Wish) {
   const all = steps(w); if (!all.length) return { status: 503 }; const it = all[step]; if (!it) return { status: 410 };
@@ -191,5 +192,5 @@ export async function door(step: number, w: Wish) {
     body: JSON.stringify({ uses: 1, newSessionExpireTime: at(2), expireTime: at(20), bidiGenerateContentSetup: setup(it.model, w) }),
   }).catch(() => null);
   if (!r?.ok) { console.error('google', it.model, r?.status ?? 'did not answer', (await r?.text())?.replaceAll(it.key, '<key>').slice(0, 400)); return { status: 502, model: it.model, more: step + 1 < all.length }; }
-  return { status: 200, model: it.model, more: step + 1 < all.length, url: `wss://${GOOGLE}/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=${(await r.json()).name}`, hello: { setup: { model: 'models/' + it.model } } };
+  return { status: 200, desk: w.desk === true, model: it.model, more: step + 1 < all.length, url: `wss://${GOOGLE}/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=${(await r.json()).name}`, hello: { setup: { model: 'models/' + it.model } } };
 }

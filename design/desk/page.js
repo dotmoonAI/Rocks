@@ -1,0 +1,35 @@
+// ---- Rocks on a computer. Only there when the engine says it can: the Rocks get bodies of their own, one of them can borrow
+// your mouse and keyboard, and all of them live in a dock on the edge of your screen that comes when you call it.
+const desk = { can: false, on: false, edge: 'right', keys: '', by: null, need: null }, tell4 = (c, a) => shell.invoke(c, a), EDGES4 = ['right', 'left', 'top', 'bottom'];
+/** Everybody keeps the body he was born with. White and round is Pebble. */
+const formOf = r => r.form ||= r.name === 'Pebble' ? 'Round' : Object.keys(FORMS)[1 + [...(r.id || r.name)].reduce((a, ch) => a * 31 + ch.charCodeAt(0) >>> 0, 11) % 8];
+const deskLook = q => { return { name: q.name, colour: q.body, form: formOf(q) }; };
+const onDesk = () => {
+  const key = Rock.prototype.key, was = Rock.prototype.step; Rock.prototype.key = function (p, gear, k) { return key.call(this, p, {}, k) + formOf(this.of || this); }; Rock.prototype.step = function (dt) { for (const k in GEAR) this.gear[k] = false; return was.call(this, dt); };   // no hats and glasses here: the body is enough
+  Rock.prototype.ink = function (c, r, p, x, y, w, h, drop, R) { if (R <= .5) return; c.setTransform(1, 0, 0, 1, 0, 0); drawGhost(c, p, hex(this.tint), formOf(this.of || this), x + w / 2, y + h / 2 + drop, R * r); };
+  const style = document.createElement('style'); style.textContent = '#wear{display:none!important}'; document.head.append(style);
+  setInterval(crew4, 900); window.__TAURI__?.event?.listen('dock', e => { const r = rocks.find(q => q.id === e.payload.id); if (r && !r.busy) hooks.dock?.(r, String(e.payload.text)); });
+};
+/** What the dock shows. Only sent when something is different. */
+let sent4 = ''; const crew4 = () => {
+  const L = rocks.filter(r => !r.team).slice(0, 9).map(r => ({ id: r.id, ...deskLook(r), busy: !!r.busy, away: desk.by?.q === r, need: r.chat.at(-1)?.[0] === 'ask' && !r.chat.at(-1)[3], fresh: !!r.fresh, last: r.last, lines: r.chat.filter(m => m[1] && ['mine', 'his', 'ask'].includes(m[0])).slice(-5).map(m => [m[0] === 'mine' ? 0 : 1, String(m[1]).slice(0, 400)]), feels: r.actor.name })), s = JSON.stringify(L);
+  if (s !== sent4) { sent4 = s; tell4('dock_crew', { crew: L }).catch(() => {}); }
+};
+/** One job on this computer. The engine does the moves and asks you in the isle. It also says so here. */
+const compute = async (r, q, face, job4, ask4) => {
+  if (!desk.on) { const m = ['ask', T('{0} wants to use this computer. While he works, pictures of the window in front go to Google’s Gemini. Your password and card fields are painted over when the app names them. Move your mouse to take over, Esc stops him.', q.name), [T('Turn it on'), T('Not now')], null, r.team ? q.name : null]; r.last = m[1]; hooks.put(r, m); if (screen !== 'chat' || hero.r !== r) r.fresh = true; q.feel('curious'); const yes = await new Promise(f => { desk.need = { m, r, f }; }); desk.need = null; if (!yes) throw 'no'; await tell4('desk_allow', { on: true }); desk.on = true; }
+  const by = desk.by = { r, q }, tell = new shell.Channel(); tell.onmessage = a => { if (a.ask || a.need) { r.fresh ||= screen !== 'chat' || hero.r !== r; q.feel('worried'); hooks.seek(r, T('Look at your screen')); } else if ('told' in a) hooks.seek(r, T('On your computer')); };
+  if (face.actor.name !== 'think') face.actor.play('think'); hooks.seek(r, T('On your computer')); crew4();
+  try { return await ask4('desk_job', { wish: { hands: true, eyes: true, desk: true, now: new Date().toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }) }, job: job4, look: deskLook(q), lines: DESK_LINES(), tell }); } finally { if (desk.by === by) desk.by = null; hooks.seek(r); crew4(); }
+};
+/** Your answer in the chat to whether they may. True when it was about that. */
+const toldDesk = (r, o) => { const n = desk.need; if (!n || n.r !== r || r.chat.findLast(m => m[0] === 'ask') !== n.m) return false; n.f(o === T('Turn it on')); return true; };
+/** Two rows in settings, and a page behind the first one. */
+hooks.pages = (PAGE, turnTo) => {
+  if (!desk.can) return; const arrow = '<svg class="go" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></svg>', row = (id, art, name) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.innerHTML = `<svg viewBox="0 0 24 24">${art}</svg><span></span><em></em>${arrow}`; b.querySelector('span').textContent = name; return b; }, top4 = $('#tothink').parentNode, panel = document.createElement('div'); panel.className = 'panel rows'; panel.dataset.in = 'desk'; panel.hidden = true;
+  const go4 = row('todesk', '<rect x="3.500" y="4.500" width="17" height="12" rx="3"/><path d="M9 20h6M12 16.500V20"/>', T('This computer')), on = row('deskon', '<path d="M12 4v7M7 7a7.200 7.200 0 1 0 10 0"/>', T('Let them use it')), side = row('deskside', '<rect x="3.500" y="4.500" width="17" height="15" rx="4"/><path d="M16 8.500v7"/>', T('Dock on the')), keys = row('deskkeys', '<rect x="3" y="6.500" width="18" height="11" rx="3"/><path d="M7 10.500h.01M11 10.500h.01M15 10.500h.01M8.500 14h7"/>', T('Keys for the dock')); top4.append(go4); panel.append(on, side, keys); top4.after(panel);
+  const SIDE = { right: T('right'), left: T('left'), top: T('top'), bottom: T('bottom') }, pretty = k => k.replace(/Super|Meta/i, /Win/.test(navigator.userAgent) ? 'Win' : 'Super').replaceAll('+', ' + '), show = () => { go4.querySelector('em').textContent = on.querySelector('em').textContent = desk.on ? T('On') : T('Off'); side.querySelector('em').textContent = SIDE[desk.edge]; keys.querySelector('em').textContent = pretty(desk.keys); }; show();
+  PAGE.desk = () => [T('This computer'), T('A Rock can use your mouse and keyboard for a job.'), '', T('While he works, pictures of the window in front go to Google’s Gemini. Everything else on your screen is painted over, and so are the password and card fields that apps name. Paying, sending, deleting, installing and signing in wait for your yes. Move your mouse to take over. Esc stops him.')];
+  go4.onclick = () => { show(); turnTo('desk'); }; on.onclick = async () => { await tell4('desk_allow', { on: !desk.on }); desk.on = !desk.on; show(); hero.r.feel(desk.on ? 'nod' : 'no'); }; side.onclick = async () => { desk.edge = EDGES4[(EDGES4.indexOf(desk.edge) + 1) % 4]; await tell4('dock_edge', { edge: desk.edge }); show(); };
+  keys.onclick = () => { const em = keys.querySelector('em'); em.textContent = T('Press them'); const hear = async e => { if (['Control', 'Shift', 'Alt', 'Meta', 'OS', 'Super'].includes(e.key)) return; e.preventDefault(); e.stopPropagation(); removeEventListener('keydown', hear, true); if (e.key === 'Escape') return show(); const k = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super', e.code.replace(/^(Key|Digit)/, '')].filter(Boolean).join('+'); try { if (!/\+/.test(k)) throw 'Those keys do not work together.'; await tell4('dock_keys', { keys: k }); desk.keys = k; show(); hero.r.feel('nod'); } catch (x) { em.textContent = T(String(x)); hero.r.feel('confused'); after(2.4, show); } }; addEventListener('keydown', hear, true); };
+};

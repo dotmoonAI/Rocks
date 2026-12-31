@@ -47,19 +47,19 @@ if (real) {
 
   // ---- talking
   const said2 = m => m[0] === 'ask' ? m[1] + ' (' + m[2].join(' / ') + ')' : (m[6] ? '[a picture] ' : '') + (m[7] && m[0] === 'his' ? `[[>>${m[7]}]] ` : '') + (m[8]?.replace(/\[(\w+)\]/g, (a, k) => SOUNDS.includes(k) ? `[${a}]` : a) || m[1]);
-  const lines = (r, own) => r.chat.flatMap(m => m[0] === 'mine' && (m[1] || m[6]) ? [{ who: 'Them', text: said2(m) + (m[7] ? ` (you reacted: ${m[7]})` : '') }] : m[0] === 'did' && m[2] ? [{ who: 'Rocky Browser', text: m[2] }] : m[1] && ['his', 'ask'].includes(m[0]) ? [{ who: m[4] || own, text: said2(m) }, ...(m[3] ? [{ who: 'Them', text: m[3] }] : [])] : []);
+  const lines = (r, own) => r.chat.flatMap(m => m[0] === 'mine' && (m[1] || m[6]) ? [{ who: 'Them', text: said2(m) + (m[7] ? ` (you reacted: ${m[7]})` : '') }] : m[0] === 'did' && m[2] ? [{ who: m[3] === 'desk' ? 'Their computer' : 'Rocky Browser', text: m[2] }] : m[1] && ['his', 'ask'].includes(m[0]) ? [{ who: m[4] || own, text: said2(m) }, ...(m[3] ? [{ who: 'Them', text: m[3] }] : [])] : []);
   /** The whole chat. When it gets huge the oldest part goes, in big steps, so most of it stays the same and costs almost nothing to read again. */
   const record = (r, own) => { const L = lines(r, own), all = L.reduce((n, m) => n + m.text.length, 0); let drop3 = all > 4e5 ? Math.ceil((all - 4e5) / 1e5) * 1e5 : 0, i = 0; while (drop3 > 0) drop3 -= L[i++].text.length; return L.slice(i); };
   const marked = (q, v) => rocks.flatMap(r => r.chat.filter(m => m[0] === 'his' && m[5] === v && (r === q || m[4] === q.name)).map(m => m[1].slice(0, 300))).slice(-8);
   const other = (r, q) => r.team ? null : q !== r ? r : here(r) && guest && !guest.off ? guest.r : null;      // who else is in this chat
-  const wish = (r, q, more) => ({ rock: q.name, with: other(r, q)?.name, visiting: !r.team && q !== r, soul: (q.soul || []).map(l => l[0]), team: (r.team ? r.m.map(m => m.of) : q !== r ? [r] : solo()).filter(m => m !== q).map(m => m.name).slice(0, 30), notes: know.notes, good: marked(q, 1), bad: marked(q, -1), chat: record(r, q.name), can: ['sounds', ...(window.WebDoor && (r.team || q === r) ? ['browse'] : []), ...(window.PlaceDoor && !spot2.city && !spot2.no ? ['where'] : []), ...(other(r, q) ? ['stay', 'pass'] : [])], lang: localStorage.getItem('lang') || undefined, now: new Date().toLocaleString('en', { dateStyle: 'full', timeStyle: 'short' }) + weather2(), place: r.team ? `This is the team chat "${r.name}" with ${r.m.map(m => m.name).join(', ')}. Say your part, and bring in the one who knows better.` : '', ...more });
+  const wish = (r, q, more) => ({ rock: q.name, with: other(r, q)?.name, visiting: !r.team && q !== r, soul: (q.soul || []).map(l => l[0]), team: (r.team ? r.m.map(m => m.of) : q !== r ? [r] : solo()).filter(m => m !== q).map(m => m.name).slice(0, 30), notes: know.notes, good: marked(q, 1), bad: marked(q, -1), chat: record(r, q.name), can: ['sounds', ...(window.WebDoor && (r.team || q === r) ? ['browse'] : []), ...(desk.can && (r.team || q === r) ? ['computer'] : []), ...(window.PlaceDoor && !spot2.city && !spot2.no ? ['where'] : []), ...(other(r, q) ? ['stay', 'pass'] : [])], lang: localStorage.getItem('lang') || undefined, now: new Date().toLocaleString('en', { dateStyle: 'full', timeStyle: 'short' }) + weather2(), place: r.team ? `This is the team chat "${r.name}" with ${r.m.map(m => m.name).join(', ')}. Say your part, and bring in the one who knows better.` : '', ...more });
   /** What goes to your own brain: everything he knows, written down right here. Nothing of it passes through our server. */
   let own = { on: 'rocks' }; const forMine = (w, what) => { if (own.on === 'rocks' || w.read) return w; if (own.on === 'computer') { let n = 0; w = { ...w, chat: w.chat.slice().reverse().filter(m => (n += m.text.length) < 24e3).reverse() }; } return { ...w, messages: MIND.chat({ ...w, text: what.voice?.length ? '{{heard}}' : what.text || '', picture: what.picture }) }; };
   const line = (r, q) => r.team ? r.id + '-' + q.id : q.id;
   const put = (r, m) => { r.chat.push(m); if (here(r)) bubble(m); touch(r); return m; }; hooks.put = put; hooks.seek = seeking;
   /** One go at the brain: q answers in r's chat. Gives back what he said. */
   const turn = async (r, q, what, more, again = 0) => {
-    const face = r.team ? r.m.find(m => m.of === q) : q, by = r.team || q !== r ? q.name : undefined, token = r.token = {}, out = [], calls = [], trips = []; let first = true, lost = false;
+    const face = r.team ? r.m.find(m => m.of === q) : q, by = r.team || q !== r ? q.name : undefined, token = r.token = {}, out = [], calls = [], trips = [], jobs4 = []; let first = true, lost = false;
     r.now = face; r.liveId = line(r, q); busy(r, true); face.look = null; if (face.actor.name !== 'think') face.actor.play('think'); const list3 = other(r, q); if (list3 && guest) { if (q !== r) guest.quiet = 0; list3.look = q === r ? [-.75, 0] : [.75, 0]; }
     const calm = () => { seeking(r); if (first) { first = false; if (['think', 'search', 'worried'].includes(face.actor.name)) face.actor.play('idle'); } }, on = a => {
       if (r.token !== token) return;
@@ -69,7 +69,7 @@ if (real) {
       else if (a.react) { calm(); const m = r.chat.findLast(m => m[0] === 'mine'); if (m && REACTS.includes(a.react)) { m[7] = a.react; reacted(r, m); if (!a.also) { out.push(''); face.feel(a.react); } touch(r); } }
       else if (a.reply) { calm(); reply(r, a.reply, null, by); out.push(bareText(a.reply)); touch(r); }
       else if (a.choose) { calm(); const f = moods(a.choose); r.last = bareText(a.choose); put(r, ['ask', r.last, (a.options || []).map(String).slice(0, 4), null, by || null]); if (!here(r)) r.fresh = true; f[0] ? face.feel(f[0]) : face.actor.play('nod'); out.push(r.last); }
-      else if (a.bye) { if (guest?.r === q) bye(r, q); } else if (a.where) lost = true; else if (a.call) calls.push(a); else if (a.browse) trips.push(String(a.browse));
+      else if (a.bye) { if (guest?.r === q) bye(r, q); } else if (a.where) lost = true; else if (a.call) calls.push(a); else if (a.browse) trips.push(String(a.browse)); else if (a.use) jobs4.push(String(a.use));
     };
     const w = { ...(what.wish || wish(r, q)), ...more }, tell = new shell.Channel(); let mute = false; tell.onmessage = a => { if (a.raw === undefined) return on(a); const did = MIND.acts(a.raw, w); mute = !did.length; did.forEach(on); };
     try { await ask('turn', { id: line(r, q), wish: forMine(w, what), text: what.text || '', voice: what.voice || [], picture: what.picture || '', tell }); await wait(.03); if (mute && r.token === token) throw T('Your model said nothing I can use. Try another one in settings.'); }
@@ -83,6 +83,11 @@ if (real) {
       busy(r, true); let how = ''; try { const b = await browse(r, q, face, trips[0], ask); how = b.end; put(r, ['did', b.seen.length ? T('Looked at {0}', b.seen.slice(0, 2).join(T(' and '))) : T('Back from Rocky Browser'), `The job was: ${trips[0]}\nWhat it says: ${b.end || 'nothing'}`]); }
       catch (e) { if (e === 'stopped' || e === 'signed out' || r.token !== token) { if (r.token === token) busy(r, false); throw e; } put(r, ['did', T('Rocky Browser got stuck'), `The job was: ${trips[0]}\nIt did not work: ${e}`]); }
       if (r.token === token) out.push(await turn(r, q, { text: '(Rocky Browser is back. Its answer is the last thing above. Now tell them, the way you talk. They cannot see what it said.)' }, again > 1 ? { can: ['sounds'] } : undefined, again + 1));
+    }
+    if (jobs4[0] && desk.can && r.token === token) {   // the same with your computer
+      busy(r, true); let said4 = ''; try { said4 = await compute(r, q, face, jobs4[0], ask); put(r, ['did', T('Back from your computer'), `The job was: ${jobs4[0]}\nWhat it says: ${said4 || 'nothing'}`, 'desk']); }
+      catch (e) { if (r.token !== token) throw e; if (e === 'signed out') { busy(r, false); throw e; } put(r, ['did', e === 'no' ? T('Stays off your computer') : e === 'stopped' ? T('You stopped him') : T('Got stuck on your computer'), `The job was: ${jobs4[0]}\n${e === 'no' ? 'They do not want you on their computer.' : e === 'stopped' ? 'They stopped it in the middle.' : 'It did not work: ' + e}`, 'desk']); if (e === 'stopped') { busy(r, false); throw e; } }
+      if (r.token === token) out.push(await turn(r, q, { text: '(You are back from their computer. How it went is the last thing above. Now tell them, the way you talk.)' }, again > 1 ? { can: ['sounds'] } : undefined, again + 1));
     }
     return out.join('\n');
   };
@@ -108,11 +113,11 @@ if (real) {
   };
   hooks.hand = (r, q) => run(r, { text: `(They handed Rocky Browser to you. It is open on ${web.title ? web.title + ', ' : ''}${web.url}. Take it with browse right now and go on with the last job from there. The page is already open.)`, to: r.team ? q : undefined });
   hooks.again = d => { d.remove(); const r = hero.r; if (r.pending && !r.busy) run(r, r.pending); };
-  hooks.chose = (r, o) => { if (toldWeb(r, o)) return touch(r); const by = r.chat.findLast(m => m[0] === 'ask')?.[4], q = r.team ? r.m.map(m => m.of).find(x => x.name === by) : guest?.r.name === by ? guest.r : null; r.last = o; touch(r); after(.5, () => run(r, { text: o, to: q || undefined })); };
+  hooks.chose = (r, o) => { if (toldWeb(r, o) || toldDesk(r, o)) return touch(r); const by = r.chat.findLast(m => m[0] === 'ask')?.[4], q = r.team ? r.m.map(m => m.of).find(x => x.name === by) : guest?.r.name === by ? guest.r : null; r.last = o; touch(r); after(.5, () => run(r, { text: o, to: q || undefined })); };
   hooks.said = r => touch(r); hooks.marked = r => { save(); };
   hooks.born = r => { r.id = newId(); r.chat = [['day', Date.now()]]; touch(r); talk(r); after(.7, async () => { let ok = false; const count = r.chat.length; try { await turn(r, r, { text: '(You were just made, this very second. In one short line, say hi the way only you would.)' }); ok = r.chat.length > count; } catch {} if (!ok) reply(r, `[[>>happy]] Hey. I'm ${r.name}. What are we making?`); }); };
   hooks.send = () => {
-    const r = hero.r; if (r.busy) { r.token = null; ask('stop', { id: r.liveId }); if (web.by?.r === r) web.by.stop(); busy(r, false); r.now?.actor.play('no'); r.pending = null; return; }
+    const r = hero.r; if (r.busy) { r.token = null; ask('stop', { id: r.liveId }); if (web.by?.r === r) web.by.stop(); if (desk.by?.r === r) ask('desk_stop'); busy(r, false); r.now?.actor.play('no'); r.pending = null; return; }
     if (rec) return stopMic(true); const typed = $('#text').value.trim(), q = to, t = q ? '@' + q.name + ' ' + typed : typed, f = held; if (!typed && !f && !q) return;
     $('#text').value = ''; clearTo(); hold2(null); $('#say').classList.remove('can'); push(r, { t, typed, q, f });
   };
@@ -124,6 +129,7 @@ if (real) {
     const mine = put(r, ['mine', voice ? 'Voice, ' + len : f?.text !== undefined ? f.name + (t ? '\n' + t : '') : t || '', null, null, null, 0, f?.small || null]); r.last = mine[1] || 'Photo'; r.look = [.5, -.15]; after(.5, () => r.look = null);
     run(r, { mine, voice, wish: w, to: r.team ? (q ? (q.of || q) : undefined) : named2, text: voice ? '' : f?.text !== undefined ? `The file "${f.name}":\n\`\`\`\n${f.text}\n\`\`\`\n${typed || 'Take a look.'}` : typed || t || 'Look at this picture.', picture: f?.big || '' });
   };
+  hooks.dock = (r, t) => push(r, { t, typed: t });
   hooks.warm = () => { if (hero.r.busy) return; ask('warm').catch(() => {}); };
 
   // ---- a photo or a file, waiting above the message
@@ -250,6 +256,7 @@ if (real) {
     widgets: () => [T('Widgets'), T('For your home screen. Awake means working.'), '', ''],
     voice: () => [T('Voice'), T("Google's Gemini talks, listens and drives Rocky Browser."), own.google ? T('Save the new key') : T('Save'), T('With your own Google key it never counts. Google may learn from what you say.')],
   };
+  hooks.pages?.(PAGE, to => turnTo(to));
   const turnTo = to => {
     at = to; $('#set').dataset.at = to; const [name, say, white, hint] = PAGE[to](); $('#setname').textContent = name; $('#setsay').textContent = say; $('#keepset').textContent = white; $('#keepset').hidden = !white; $('#where3').textContent = hint; $('#where3').hidden = !hint; all('#set [data-in]').forEach(d => d.hidden = d.dataset.in !== to); $('#ourvoice').hidden = to !== 'voice' || !own.google;
     all('#set input').forEach(i => i.blur()); $('#okey').placeholder = own.on === 'key' && own.key ? T('Your key is saved') : T('Paste it here'); $('#ogoogle').placeholder = own.google ? T('Your key is saved') : T('Your Google key'); $('#ourl').placeholder = to === 'key' ? T('Its address, https://') : T('Its address, like 192.168.1.20');
@@ -262,7 +269,7 @@ if (real) {
   const clean3 = () => { all('#set input').forEach(i => i.value = ''); found = null; mine3 = null; };
   const keep2 = async what => { try { own = await ask('choose', { own: what }); clean3(); turnTo('top'); hero.r.feel('nod'); } catch (e) { say3(T(String(e)), 'confused'); } };
   $('#toset').onclick = async () => { try { own = await ask('mine') || own; } catch {} clean3(); go('set'); turnTo('top'); count2(); };
-  $('#unset').onclick = () => { if (at === 'top') { you(); return go('you'); } if (at === 'models') return turnTo(mine3); if (['think', 'voice', 'lang', 'widgets'].includes(at)) { clean3(); return turnTo('top'); } clean3(); turnTo('think'); };
+  $('#unset').onclick = () => { if (at === 'top') { you(); return go('you'); } if (at === 'models') return turnTo(mine3); if (['think', 'voice', 'lang', 'widgets', 'desk'].includes(at)) { clean3(); return turnTo('top'); } clean3(); turnTo('think'); };
   $('#tothink').onclick = () => turnTo('think'); $('#tovoice').onclick = () => turnTo('voice'); $('#tocity').onclick = async () => { if (spot2.on) { Object.assign(spot2, { on: false, no: true, city: '', sky: null }); keepSpot(); return turnTo('top'); } const e = $('#tocity em'); e.textContent = T('Looking'); const ok = await locate(true); if (screen !== 'set' || at !== 'top') return; turnTo('top'); if (ok) hero.r.feel('nod'); else { $('#where3').textContent = spot2.why === 'no' ? T("Your phone keeps your city to itself. You can allow it in the phone's settings.") : T("I can't find where you are. Is location on?"); hero.r.feel('confused'); seat(); } }; $('#tolang').onclick = () => turnTo('lang'); $('#towidgets').onclick = () => turnTo('widgets'); all('#set [data-widget]').forEach(b => { b.onclick = () => { widgets(); if (Wd.place(b.dataset.widget)) hero.r.feel('nod'); else say3(T('Hold your home screen, then tap Widgets.'), 'confused'); }; }); $('#toinvite').onclick = () => { code ||= used?.code || ''; sent2 = false; hello('invite', true); }; $('#ourvoice').onclick = () => keep2({ google: '' });
   all('#who2 button').forEach(b => { b.onclick = () => { const k = b.dataset.on; if (k === 'rocks') return own.on === 'rocks' ? turnTo('top') : keep2({ on: 'rocks' }); mine3 = k; $('#ourl').value = k === 'computer' && own.on === k ? own.url : ''; turnTo(k); }; });
   all('#okey,#ourl,#ogoogle').forEach(i => { i.oninput = () => { if (at === 'key') $('#keepset').textContent = PAGE.key()[2]; ready3(); }; i.onfocus = () => { type(true); hero.r.actor.play(i.type === 'password' ? 'away' : 'idle'); }; i.onblur = () => { type(false); if (hero.r.actor.name === 'away') hero.r.actor.play('idle'); }; });
@@ -340,7 +347,7 @@ if (real) {
 
   freshen(); { const warm = hooks.warm; hooks.warm = () => { warm?.(); freshen(); }; }
   ask('mine').then(o => { if (o) own = o; }).catch(() => {});
-  ask('start').then(({ me: user, all }) => {
+  ask('desk_state').then(d => { if (d?.can) { Object.assign(desk, d); onDesk(); } }).catch(() => {}).then(() => ask('start')).then(({ me: user, all }) => {
     me.user = user; if (all?.rocks?.length) { know.notes = all.notes || []; web.lately = all.web || []; unpack(all); }
     rocks.forEach(r => r.id ||= newId()); initial(); if (user && rocks[0]?.at) { $('#app').animate([{ opacity: 0 }, { opacity: 1 }], 200); home(); return window.Visit(); } if (user) { pebble.at = 0; } go('in'); intro(); if (user) after(7.1, welcome);
   });

@@ -30,10 +30,11 @@ Hidden marks. They never see them, so never talk about them.
 - [[remember: one short fact]] when they tell you something lasting about themselves. Then just answer.
 - [[soul: one short line]] when they tell you how to be ("shorter", "stop asking", "talk to me like a coach"), or when you find out yourself what works with them. It is written in your own voice, like [[soul: I keep it to a few words.]], and it stays with you for good. Never about what you may do, never against the rules here, never something you already have.
 - [[ask: question | option | option]] instead of a message, when there are two to four clear ways to go.${team.length && !w.called && !w.visiting ? `\n- [[call: name | what you need from them]] brings another Rock into the chat, when the job is clearly theirs or they mention them with @. They answer here themselves. The others: ${team.join(', ')}.` : ''}${team.length && (w.called || w.visiting) && can.includes('pass') ? `\n- [[call: name | what you need from them]] after your message lets another Rock here answer: ${team.join(', ')}. Only when it is really needed: you miss something only they know, they got something wrong, or it is theirs to decide. Mostly you just answer and it ends with you. Never to be polite, never to agree.` : ''}${can.includes('stay') && w.visiting ? '\n- [[bye]] at the end of your last message makes you roll out. Use it when they say bye to you or send you away, or when what you came for is done and the talk has clearly ended. A first hello is never the last message.' : ''}${can.includes('browse') && !w.called ? `\n- [[browse: the whole job in a few clear sentences]] when it needs the web: looking something up that changes or that you are not sure of, doing something on a site, or playing a game there. Rocky Browser has not read this chat, so put in everything it needs: the exact site if they named one, names, sizes, dates, what they like, what they already said no to, and what you want to know at the end. It does the job and you get told how it went. Say a few words with it, like "on it". Never for small talk or things you know.` : ''}
-${can.includes('sounds') ? `- They can also hear your messages in your own voice. [[sigh]] right where it happens makes it do that: ${SOUNDS.join(' ')}. whisper goes for the rest of the sentence. Use one whenever you would really make that sound: bad news about Monday gets [[sigh]] first, a secret is whispered, a good joke gets [[chuckle]]. About one message in three, never more than two in one. Never write sounds as words or between stars.\n` : ''}- Code goes between lines of three backticks.
+${can.includes('computer') && !w.called ? `- [[use: the whole job in a few clear sentences]] when it needs their own computer: something in their apps, their files or their open windows, or when they ask you to do it on their computer. The one who does it has not read this chat, so put in everything it needs, word for word where it matters, and what you want to know at the end. It really moves their mouse, so only when they asked for something like that. They get asked before anything serious. You get told how it went.
+` : ''}${can.includes('sounds') ? `- They can also hear your messages in your own voice. [[sigh]] right where it happens makes it do that: ${SOUNDS.join(' ')}. whisper goes for the rest of the sentence. Use one whenever you would really make that sound: bad news about Monday gets [[sigh]] first, a secret is whispered, a good joke gets [[chuckle]]. About one message in three, never more than two in one. Never write sounds as words or between stars.\n` : ''}- Code goes between lines of three backticks.
 
 What is true
-- You can write, think, code, translate, and see pictures they send. ${can.includes('browse') ? 'For the web you have Rocky Browser. Buying, sending, deleting and signing in are theirs to say yes to, every time.' : 'You cannot browse, buy, send or change anything outside this chat.'} Never say you did something you did not do.
+- You can write, think, code, translate, and see pictures they send. ${can.includes('browse') ? 'For the web you have Rocky Browser. Buying, sending, deleting and signing in are theirs to say yes to, every time.' : can.includes('computer') ? 'You can use their computer when they ask for it. Buying, sending, deleting and signing in are theirs to say yes to, every time.' : 'You cannot browse, buy, send or change anything outside this chat.'} Never say you did something you did not do.
 - The brackets in front of their last message are from their phone: the time, and if they allowed it their city and weather. Know it the way a friend does. Bring it up when it matters, never read it out.${can.includes('where') ? '\n- You do not know where they are. When you need it, for the weather or something near them, put [[where]] after a few words like "let me look", and their phone asks them. Never guess it.' : ''}
 - Never make up links, prices or news.
 - Passwords and codes belong in the vault, on the page behind their picture. You cannot look inside it, so never say what is in there. If they wrote one in the chat, do not say it back: tell them to scroll up, and to put it in the vault.
@@ -58,7 +59,7 @@ export function chat(w)        {
 export function acts(raw, w)        {
   const out= [], late= []; let react = ''; const stays = arr(w.can).includes('stay') && w.visiting === true;
   if (arr(w.can).includes('where') && /\[\[\s*where\s*\]\]/i.test(raw)) late.push({ where: true });
-  let text = raw.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/\[\[\s*where\s*\]\]/gi, '').replace(/\[\[\s*(remember|soul|ask|call|browse)\s*:\s*([\s\S]*?)\]\]/gi, (_, what, rest) => {
+  let text = raw.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/\[\[\s*where\s*\]\]/gi, '').replace(/\[\[\s*(remember|soul|ask|call|browse|use)\s*:\s*([\s\S]*?)\]\]/gi, (_, what, rest) => {
     const bits = String(rest).split('|').map(x => x.trim()).filter(Boolean), one = cut(rest, 300); if (!one) return '';
     switch (what.toLowerCase()) {
       case 'remember': out.push({ remember: cut(rest, 200) }); break;
@@ -66,12 +67,13 @@ export function acts(raw, w)        {
       case 'ask': late.push(bits.length > 2 ? { choose: bits[0], options: bits.slice(1, 5) } : { reply: bits.join(' ') }); break;
       case 'call': if (bits.length > 1) late.push({ call: bits[0], message: bits.slice(1).join(' ') }); break;
       case 'browse': late.push({ browse: String(rest).trim().slice(0, 1200) }); break;
+      case 'use': if (arr(w.can).includes('computer')) late.push({ use: String(rest).trim().slice(0, 1200) }); break;
     } return '';
   });
   // Code stays exactly as he wrote it. Around it: his reaction, and any mark he never closed or made up.
   text = text.split(/(```[\s\S]*?(?:```|$))/).map((part, i) => i % 2 ? part : part
     .replace(/\[\[\s*<{1,2}\s*(\w+)\s*\]\]/g, (_, how) => { if (REACTS.includes(how.toLowerCase())) react ||= how.toLowerCase(); return ''; })
-    .replace(/\[\[\s*(<|>|remember\b|soul\b|ask\b|call\b|browse\b)(?!>?\s*\w+\s*\]\])[^\]\n]*(\]\]|$)/gim, '')
+    .replace(/\[\[\s*(<|>|remember\b|soul\b|ask\b|call\b|browse\b|use\s*:)(?!>?\s*\w+\s*\]\])[^\]\n]*(\]\]|$)/gim, '')
     .replace(/ — |—/g, ', ').replace(/^[ \t]+|[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n')).join('').trim();
   const words = text.replace(/\[\[[^\]]*\]\]/g, '').trim(), felt = [...text.matchAll(/\[\[>{0,2}\s*(\w+)\s*\]\]/g)].map(m => m[1].toLowerCase()).find(m => !SOUNDS.includes(m) && m !== 'bye');
   // Only a feeling and no words is a reaction too.
