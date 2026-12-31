@@ -78,10 +78,10 @@ fn stage(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Window managers put a frame of their own around every window, and some forget that clicks fall through it. So these two stand outside of all that.
+/// Window managers put a frame of their own around every window, and some forget that clicks fall through it. So these two stand outside of all that, and GTK itself keeps the ghost open for clicks.
 #[cfg(target_os = "linux")]
 fn free(app: &AppHandle) -> Result<(), String> {
-    let (a, (say, hear)) = (app.clone(), std::sync::mpsc::channel()); let _ = app.run_on_main_thread(move || { use gtk::prelude::*; for n in ["ghost", "isle"] { if let Some(w) = a.get_webview_window(n).and_then(|w| w.gtk_window().ok()) { if !w.is_visible() { w.realize(); if let Some(g) = w.window() { g.set_override_redirect(true) } } } } let _ = say.send(()); });
+    let (a, (say, hear)) = (app.clone(), std::sync::mpsc::channel()); let _ = app.run_on_main_thread(move || { use gtk::prelude::*; for n in ["ghost", "isle"] { if let Some(w) = a.get_webview_window(n).and_then(|w| w.gtk_window().ok()) { if !w.is_visible() { w.realize(); if let Some(g) = w.window() { g.set_override_redirect(true) } } if n == "ghost" { w.input_shape_combine_region(Some(&gtk::cairo::Region::create())) } } } let _ = say.send(()); });
     hear.recv_timeout(Duration::from_secs(3)).map_err(|_| "I could not draw on your screen.".into())
 }
 
