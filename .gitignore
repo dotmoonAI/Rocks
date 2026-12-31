@@ -2,3 +2,4 @@ tools/out/
 node_modules/
 __pycache__/
 design/out/
+app/test/Post.exe
