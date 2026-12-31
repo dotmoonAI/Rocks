@@ -1,4 +1,5 @@
 [package]
+license = "AGPL-3.0-only"
 name = "rocks-engine"
 version = "0.1.0"
 description = "Sign-in, the line to the brain, voices and saved chats, for every Rocks app."

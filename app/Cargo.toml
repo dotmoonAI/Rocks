@@ -2,6 +2,7 @@
 members = ["engine"]
 
 [package]
+license = "AGPL-3.0-only"
 name = "rocks"
 version = "0.1.0"
 description = "Make a Rock. He chats, he thinks, he calls his friends."
