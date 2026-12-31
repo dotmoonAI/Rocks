@@ -2,7 +2,7 @@
 import os, pathlib, subprocess, sys, time
 from multiprocessing import Pool
 out = pathlib.Path(__file__).parent / 'out'; url = (out / 'index.html').as_uri() + '#mock'
-FPS = 25; DT = 1 / FPS; SIZE = 90
+FPS = int(os.environ.get("FPS", 25)); DT = 1 / FPS; SIZE = 90
 typing = lambda sel, text, t, gap=.085: [(t + i * gap, f'App.key({sel!r},{c!r})') for i, c in enumerate(text)]
 tap = lambda t, sel: (t, f'App.tap({sel!r})')
 HOME = "App.list();App.go('home')"; CHAT = "App.list();App.go('home');App.tick(.01);App.open(App.rocks[1]);App.snap()"
@@ -23,7 +23,8 @@ FILMS = {  # name: (setup, seconds, [(time, js)], stills)
 }
 STEP = """dt=>{App.tick(dt);
  if(window.bot){const g=App.game;if(g.on&&!g.dead)for(const t of g.things){const d=t.x-g.x;if(d>0&&d<g.v*.44&&g.y<1&&d>10){App.hop();const b=document.querySelector('#finger');b.style.left='270px';b.style.top='680px';b.animate([{opacity:0,scale:1.4},{opacity:.7,scale:1,offset:.3},{opacity:0,scale:1.4}],{duration:380});}}}
- const M=window.M||=new Map();for(const a of document.getAnimations()){if(!M.has(a)){a.pause();a.currentTime=0;M.set(a,0)}else{const t=M.get(a)+dt*1000,e=a.effect.getComputedTiming().endTime;M.set(a,t);if(t>=e){a.finish();M.delete(a)}else a.currentTime=t}}}"""
+ const M=window.M||=new Map();for(const a of document.getAnimations()){if(M.get(a)<0)continue;if(!M.has(a)){a.pause();a.currentTime=0;M.set(a,0)}else{const t=M.get(a)+dt*1000,e=a.effect.getComputedTiming().endTime;M.set(a,t);if(t>=e){a.finish();M.set(a,-1)}else a.currentTime=t}}
+ App.tick(0)}"""
 def film(job):
     from playwright.sync_api import sync_playwright
     name, want = job; setup, secs, acts, stills = FILMS[name]; t0 = time.time(); d = out / name; errs = []
