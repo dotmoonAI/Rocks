@@ -2,7 +2,7 @@
 import os, pathlib, subprocess, sys, time
 from multiprocessing import Pool
 out = pathlib.Path(__file__).parent / 'out'; url = (out / 'index.html').as_uri() + '#mock'
-FPS = 25; DT = 1 / FPS; SIZE = 90
+FPS = int(os.environ.get('FPS', 25)); DT = 1 / FPS; SIZE = 90
 typing = lambda sel, text, t, gap=.085: [(t + i * gap, f'App.key({sel!r},{c!r})') for i, c in enumerate(text)]
 tap = lambda t, sel: (t, f'App.tap({sel!r})')
 HOME = "App.list();App.go('home')"; CHAT = "App.list();App.go('home');App.tick(.01);App.open(App.rocks[1]);App.snap()"
@@ -18,6 +18,7 @@ FILMS = {  # name: (setup, seconds, [(time, js)], stills)
   'chat': (CHAT, 16.0, [tap(1.3, '[data-o^=Buy]'), tap(8.6, '#text')] + typing('#text', 'now draw me a logo', 9.3, .07) + [(8.8, "App.rocks[1].answer='Sure. Flat and round, like me?'"), tap(10.9, '#send')], [.2, 2.2, 3.2, 4.0, 5.2, 7.8, 10.6, 11.7, 13.4, 15.8]),
   'page': (CHAT, 9.6, [tap(.9, '#who'), tap(3.0, '#page [data-h="#ff5f57"]'), tap(4.3, '[data-w=glasses]'), tap(5.5, '[data-w=brush]'), tap(7.0, '#shut')], [.3, 1.4, 2.8, 4.1, 5.2, 6.8, 7.6, 9.4]),
   'due': (CHAT, 15.6, [tap(.7, '#who'), tap(2.0, '#todue'), tap(4.4, '#duego'), (5.6, "window.D=(x,k)=>{const d=document.querySelector('#dueday'),b=d.getBoundingClientRect();d.setPointerCapture=()=>{};d.dispatchEvent(new PointerEvent('pointer'+k,{clientX:b.left+28+(b.width-56)*x,bubbles:true}));const f=document.querySelector('#finger');f.style.opacity=k==='up'?0:.45;f.style.left=b.left+28+(b.width-56)*x+'px';f.style.top=b.top+40+'px'};window.F=App.due.t/1425;D(F,'down')")] + [(5.7 + i / 25, f"D(F+(.99-F)*{1 - (1 - i / 32) ** 2:.4f},'move')") for i in range(33)] + [(7.4 + i / 25, f"D(.99-(.99-.337)*{1 - (1 - i / 40) ** 3:.4f},'move')") for i in range(41)] + [(9.2, "D(.337,'up')"), tap(9.9, '#duewhat')] + typing('#duewhat', 'Tell me the weather', 10.6, .06) + [(12.1, "document.querySelector('#duewhat').blur()"), tap(12.6, '#duego')], [1.6, 3.6, 5.2, 6.2, 7.2, 8.0, 9.6, 11.9, 12.9, 15.4]),
+  'skill': (CHAT, 14.6, [tap(.7, '#who'), tap(1.9, '#toskill'), tap(3.9, '#skillgo')] + typing('#skillname', 'Homework', 5.1, .07) + [tap(5.9, '#skillhow')] + typing('#skillhow', 'Never give me the answer. Ask me questions until I get it.', 6.5, .045) + [tap(9.5, '#skillgo'), (12.2, "App.tap('',document.querySelectorAll('#skills button')[1])")], [1.5, 2.6, 3.7, 4.3, 5.0, 6.2, 8.0, 9.6, 9.9, 10.1, 10.3, 10.6, 11.4, 12.5, 14.5]),
   'site-en': site('Space Chef', 'what are we eating tonight', 'Crater soup. Needs salt.', ['Three things today.', 'Purple. Trust me.', 'One bug left. I can hear him.', 'Fixing the build', 'Rice, eggs, broccoli. Easy.', 'nah', 'Found it. It was you.', 'Beach day. Take water.']), 'site-pt': site('Chef Espacial', 'o que tem pra janta', 'Sopa de cratera. Falta sal.', ['Três coisas hoje.', 'Roxo. Confia.', 'Falta um bug. Tô ouvindo ele.', 'Consertando', 'Arroz, ovo, brócolis. Fácil.', 'nem', 'Achei. Foi você.', 'Dia de praia. Leva água.']),
   'offline': ("App.list();App.offline(App.rocks[7]);App.snap()", 14, [tap(3.6, '#roll'), (11.2, 'window.bot=false')], [.4, 1.6, 3.0, 4.4, 6, 7.4, 8.6, 10, 12.3, 13.8]),
 }
