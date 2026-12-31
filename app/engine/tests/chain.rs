@@ -18,7 +18,7 @@ async fn world() -> (String, Arc<Mutex<Vec<Value>>>) {
             let body = loop { let n = s.read(&mut b).await.unwrap(); if n == 0 { return } got.extend(&b[..n]); let t = String::from_utf8_lossy(&got).into_owned();
                 if let Some((h, rest)) = t.split_once("\r\n\r\n") { let long = h.lines().find_map(|l| l.to_lowercase().strip_prefix("content-length: ").map(|n| n.trim().parse::<usize>().unwrap())).unwrap_or(0); if rest.len() >= long { break (h.to_string(), rest.to_string()) } } };
             let (status, out) = if body.0.contains("/auth/v1/otp") { (200, json!({})) } else if body.0.contains("/auth/v1/token") { (200, json!({ "access_token": "a", "refresh_token": "r", "expires_in": 3600, "user": { "email": "p@x.y", "user_metadata": { "full_name": "Pat Stone" } } })) } else {
-                let head = body.0.to_lowercase(); if head.starts_with("get /v1/forecast?latitude=-25.4&longitude=-49.3&") { (200, json!({ "current": { "temperature_2m": 21 } })) } else if head.starts_with("get /v1/models") { (if head.contains("bearer good") { 200 } else { 401 }, json!({ "data": [{ "id": "models/llama" }, { "id": "embed-x" }] })) } else {
+                let head = body.0.to_lowercase(); if head.starts_with("get /v1/forecast?latitude=-25.4&longitude=-49.3&") { (200, json!({ "current": { "temperature_2m": 21, "apparent_temperature": 22.4, "weather_code": 61, "wind_speed_10m": 9 }, "daily": { "weather_code": [63, 0], "temperature_2m_max": [24, 27], "temperature_2m_min": [16, 15], "precipitation_probability_max": [80, null] } })) } else if head.starts_with("get /v1/models") { (if head.contains("bearer good") { 200 } else { 401 }, json!({ "data": [{ "id": "models/llama" }, { "id": "embed-x" }] })) } else {
                 let w: Value = serde_json::from_str(&body.1).unwrap(); log.lock().unwrap().push(w.clone());
                 if head.starts_with("post /v1/chat/completions") { assert!(head.contains("bearer good")); (200, json!({ "choices": [{ "message": { "content": format!("[[>>wink]] own {}", w["messages"][0]["content"].as_str().unwrap()) } }] })) }
                 else if head.starts_with("post /v1beta/auth_tokens") { if head.contains("x-goog-api-key: aq.good") { (200, json!({ "name": "auth_tokens/x" })) } else { (400, json!({ "error": { "details": [{ "reason": "API_KEY_INVALID" }] } })) } }
@@ -121,6 +121,20 @@ async fn a_whole_day() {
 async fn no_wifi_is_not_a_sign_out() {
     let dir = folder("off"); std::fs::create_dir_all(&dir).unwrap(); std::fs::write(dir.join("session"), r#"{"user":{"name":"Pat"},"refresh":"r"}"#).unwrap();
     let e = Engine::at("http://127.0.0.1:9", &dir, 53912); assert_eq!(go(&e, "a", json!({}), "hi").await.0, Err("offline".into())); assert_eq!(e.warm().await, Err("offline".into())); assert_eq!(e.me().unwrap()["name"], "Pat"); let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The app is closed: the letter the page left, the time, and the weather where you are.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_routine_without_the_app() {
+    let (server, asked) = world().await; let f = folder("due"); let e = Engine::at(&server, &f, 0); let here = json!({ "city": "Curitiba", "lat": -25.4, "lon": -49.3 });
+    let letter = json!({ "text": "(do: a \"quoted\" thing)", "wish": { "rock": "P", "now": "{{now}}" } }).to_string();
+    assert_eq!(e.errand(&letter, "Friday", &json!({})).await["oops"], "signed out");
+    std::fs::write(f.join("session"), json!({ "user": {}, "refresh": "r" }).to_string()).unwrap();
+    let did = e.errand(&letter, "Friday", &here).await; assert_eq!(did["acts"][1]["reply"], "[[>>wink]] (do: a \"quoted\" thing)!");
+    assert_eq!(asked.lock().unwrap().last().unwrap()["talk"]["now"], "Friday. They are in Curitiba. Weather there in Celsius: 21 now, feels like 22, rain, wind 9 km/h. Today rain, 16 to 24, 80% chance of rain. Tomorrow clear, 15 to 27, 0% chance of rain");
+    assert_eq!(e.errand(&json!({ "text": "sleep", "wish": {} }).to_string(), "", &json!({})).await, json!({ "full": false, "oops": "Everyone is asleep." })); assert_eq!(e.errand("{ half", "", &json!({})).await["oops"], "");
+    e.choose(&json!({ "on": "key", "url": format!("{server}/v1"), "model": "llama", "key": "good" })).unwrap();
+    let own = json!({ "text": "x", "wish": { "messages": [{ "role": "user", "content": "({{now}}) x" }] } }).to_string(); assert_eq!(e.errand(&own, "Friday \"8\"", &json!({})).await, json!({ "raw": "[[>>wink]] own (Friday \"8\") x" })); let _ = std::fs::remove_dir_all(f);
 }
 
 #[tokio::test(flavor = "multi_thread")]

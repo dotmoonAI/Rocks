@@ -23,6 +23,10 @@ serde_json = "1"
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 
+# The same one Tauri uses, for routines while the app is closed.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
 [profile.release]
 opt-level = 3
 lto = true

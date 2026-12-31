@@ -15,6 +15,7 @@ class MainActivity : TauriActivity() {
   private var page: WebView? = null
   private var vault: Vault? = null
   private val place = Place(this)
+  private val due = DueDoor(this)
   /** The Rock you tapped on the home screen. The page asks for him when it is ready. */
   @Volatile var tapped = ""
   /** Back is ours. Android may drop what the page puts in its history, and then back would close the app. */
@@ -56,6 +57,8 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(place.also { it.page = webView }, "PlaceDoor")
     webView.addJavascriptInterface(Update(this, webView), "UpdateDoor")
     webView.addJavascriptInterface(WidgetDoor(this), "WidgetDoor")
+    webView.addJavascriptInterface(due, "DueDoor")
+    Due.page = webView
     Awake.beat = { webView.evaluateJavascript("window.Beat&&Beat()", null) }
     knock(webView)
   }
@@ -64,7 +67,7 @@ class MainActivity : TauriActivity() {
   override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); knocked(intent); if (tapped.isNotEmpty()) page?.evaluateJavascript("window.Visit&&Visit()", null) }
   /** Whoever is busy goes on without you. */
   override fun onPause() { Awake.left(this, true); super.onPause() }
-  override fun onResume() { super.onResume(); Awake.left(this, false) }
+  override fun onResume() { super.onResume(); Awake.left(this, false); Due.hush(this) }
 
   /** The phone's own share sheet, for inviting somebody. */
   inner class Share {
@@ -79,7 +82,7 @@ class MainActivity : TauriActivity() {
 
   /** Out of sight, locked. */
   override fun onStop() { vault?.lock(); super.onStop() }
-  override fun onDestroy() { Awake.beat = null; super.onDestroy() }
+  override fun onDestroy() { Awake.beat = null; Due.page = null; super.onDestroy() }
 
   /** On a slow phone the page is still loading when the bars are measured, so ask until it has heard. */
   private fun knock(webView: WebView) {

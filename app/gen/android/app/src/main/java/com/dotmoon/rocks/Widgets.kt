@@ -55,6 +55,8 @@ object Crew {
   }
   /** He was put to sleep in the middle of it: say so, instead of a clock that runs forever. */
   @Synchronized fun lost() { told = false; read = false }
+  /** He wrote to you while the app was closed. */
+  @Synchronized fun news(c: Context, chat: String) { recall(c); val f = File(folder(c), "crew.json"); val o = runCatching { JSONObject(f.readText()) }.getOrNull() ?: return; o.optJSONArray("all")?.let { l -> for (i in 0 until l.length()) l.getJSONObject(i).let { q -> if (q.optString("chat") == chat && q.optString("act") !in listOf("work", "look", "need")) q.put("act", "new").put("doing", "") } }; f.writeText(o.toString()); take(o) }
   private fun take(o: JSONObject) { val l = o.optJSONArray("all"); all = List(l?.length() ?: 0) { One(l!!.getJSONObject(it)) }; word = o.optString("word"); count = o.optInt("n") }
 
   fun knows(c: Context, key: String) = key.matches(Regex("\\w+")) && File(folder(c), "$key.png").exists()

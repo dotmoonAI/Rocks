@@ -5,11 +5,11 @@ if (real) {
 
   // ---- saving: a moment after anything changes, and right away when the app goes to the back
   let due = null; const KEEP = 4000, trim = r => { if (r.chat.length > KEEP + 500) { r.chat = r.chat.slice(-KEEP); r.skip = Math.max(0, (r.skip || 0) - 500); } return r.chat; };   // cut in big steps: the brain reads what stayed the same almost for free
-  const pack = r => ({ id: r.id, name: r.name, last: r.last, at: r.at, fresh: !!r.fresh, always: !!r.always, chat: trim(r).map((m, i, L) => { m = m.slice(0, 9); if (m[6]?.length > 9 && i < L.length - 300) m[6] = 'was'; return m; }), ...(r.team ? { crew: r.m.map(q => q.of.id) } : { colour: r.body, wear: wear(r), voice: voiceOf(r), soul: r.soul || [] }) });
-  const saveNow = () => { if (!due) return; clearTimeout(due); due = null; ask('save', { all: { v: 1, notes: know.notes, web: web.lately, rocks: rocks.map(pack) } }).catch(() => {}); }, save = () => { clearTimeout(due); due = setTimeout(saveNow, 300); };
+  const pack = r => ({ id: r.id, name: r.name, last: r.last, at: r.at, fresh: !!r.fresh, always: !!r.always, chat: trim(r).map((m, i, L) => { m = m.slice(0, 9); if (m[6]?.length > 9 && i < L.length - 300) m[6] = 'was'; return m; }), ...(r.team ? { crew: r.m.map(q => q.of.id) } : { colour: r.body, wear: wear(r), voice: voiceOf(r), soul: r.soul || [], due: r.due || [] }) });
+  const saveNow = () => { if (!due) return; clearTimeout(due); due = null; ask('save', { all: { v: 1, notes: know.notes, web: web.lately, rocks: rocks.map(pack) } }).catch(() => {}); letters(); }, save = () => { clearTimeout(due); due = setTimeout(saveNow, 300); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { saveNow(); hush2(); } });
   const unpack = d => {
-    const made = (d.rocks || []).filter(q => !q.crew).map(q => { const r = new Rock(q.name, q.colour, { id: q.id, last: q.last, at: undefined, fresh: q.fresh, always: q.always, voice: q.voice, soul: q.soul || (q.aim ? [[q.aim, 'me', 0]] : []), chat: q.chat || [] }); r.at = q.at; Object.assign(r.gear, q.wear); return r; }), by = id => made.find(r => r.id === id);
+    const made = (d.rocks || []).filter(q => !q.crew).map(q => { const r = new Rock(q.name, q.colour, { id: q.id, last: q.last, at: undefined, fresh: q.fresh, always: q.always, voice: q.voice, soul: q.soul || (q.aim ? [[q.aim, 'me', 0]] : []), chat: q.chat || [], due: q.due || [] }); r.at = q.at; Object.assign(r.gear, q.wear); return r; }), by = id => made.find(r => r.id === id);
     rocks.length = 0; for (const q of d.rocks || []) { if (!q.crew) { rocks.push(by(q.id)); continue; } const m = q.crew.map(by).filter(Boolean); if (m.length) rocks.push(new Team(q.name, m, { id: q.id, last: q.last, at: q.at, fresh: q.fresh, always: q.always, chat: q.chat || [] })); }
   };
   hooks.times = () => { const now = Date.now(); rocks.forEach(r => { const a = r.at || now, s = (now - a) / 1000; r.when = s < 60 ? T('now') : new Date(a).toDateString() === new Date().toDateString() ? new Date(a).toLocaleTimeString(LOC(), { hour: 'numeric', minute: '2-digit' }) : s < 6 * 86400 ? new Date(a).toLocaleDateString(LOC(), { weekday: 'short' }) : new Date(a).toLocaleDateString(LOC(), { day: 'numeric', month: 'short' }); }); rocks.sort((a, b) => (b.at || 0) - (a.at || 0)); };
@@ -30,7 +30,7 @@ if (real) {
   const welcome = async () => { initial(); if (rocks[0] === pebble && !pebble.chat.length) { const u = await ask('usage').catch(() => null); if (!u?.started) return hello(); } begin(); };
   const begin = () => { const first = rocks[0] === pebble && !pebble.chat.length; if (first) { pebble.id ||= newId(); pebble.at = Date.now(); pebble.last = T("Hey. I'm Pebble."); pebble.fresh = true; pebble.chat = [['day', Date.now()], ['his', T("Hey. I'm Pebble. What are we making?"), null, null, null, 0, null, 'happy']]; save(); } rocks[0] === pebble ? enter() : home(); };
   const home = () => { gate.remove('on', 'up', 'ready'); list(true); go('home'); hero.hide = true; };
-  const leaveAll = () => location.reload();
+  const leaveAll = () => { Bell?.tell('{}'); location.reload(); };
 
   // ---- where you are and the weather there. Only if you said yes, and only roughly
   const SKY = [[0, 'clear'], [2, 'some clouds'], [3, 'cloudy'], [48, 'fog'], [57, 'drizzle'], [67, 'rain'], [77, 'snow'], [82, 'showers'], [86, 'snow showers'], [99, 'thunderstorm']], sky2 = n => SKY.find(([to]) => n <= to)?.[1] || 'unclear';
@@ -52,7 +52,7 @@ if (real) {
   const record = (r, own) => { const L = lines(r, own), all = L.reduce((n, m) => n + m.text.length, 0); let drop3 = all > 4e5 ? Math.ceil((all - 4e5) / 1e5) * 1e5 : 0, i = 0; while (drop3 > 0) drop3 -= L[i++].text.length; return L.slice(i); };
   const marked = (q, v) => rocks.flatMap(r => r.chat.filter(m => m[0] === 'his' && m[5] === v && (r === q || m[4] === q.name)).map(m => m[1].slice(0, 300))).slice(-8);
   const other = (r, q) => r.team ? null : q !== r ? r : here(r) && guest && !guest.off ? guest.r : null;      // who else is in this chat
-  const wish = (r, q, more) => ({ rock: q.name, with: other(r, q)?.name, visiting: !r.team && q !== r, soul: (q.soul || []).map(l => l[0]), team: (r.team ? r.m.map(m => m.of) : q !== r ? [r] : solo()).filter(m => m !== q).map(m => m.name).slice(0, 30), notes: know.notes, good: marked(q, 1), bad: marked(q, -1), chat: record(r, q.name), can: ['sounds', ...(window.WebDoor && (r.team || q === r) ? ['browse'] : []), ...(window.PlaceDoor && !spot2.city && !spot2.no ? ['where'] : []), ...(other(r, q) ? ['stay', 'pass'] : [])], lang: localStorage.getItem('lang') || undefined, now: new Date().toLocaleString('en', { dateStyle: 'full', timeStyle: 'short' }) + weather2(), place: r.team ? `This is the team chat "${r.name}" with ${r.m.map(m => m.name).join(', ')}. Say your part, and bring in the one who knows better.` : '', ...more });
+  const wish = (r, q, more) => ({ rock: q.name, with: other(r, q)?.name, visiting: !r.team && q !== r, soul: (q.soul || []).map(l => l[0]), team: (r.team ? r.m.map(m => m.of) : q !== r ? [r] : solo()).filter(m => m !== q).map(m => m.name).slice(0, 30), notes: know.notes, good: marked(q, 1), bad: marked(q, -1), chat: record(r, q.name), can: ['sounds', ...(window.WebDoor && (r.team || q === r) ? ['browse'] : []), ...(window.PlaceDoor && !spot2.city && !spot2.no ? ['where'] : []), ...(other(r, q) ? ['stay', 'pass'] : []), 'later'], plans: (q.due || []).filter(x => x.on && (x.days || x.at > Date.now())).map(x => `${x.days === EVERY ? 'every day' : x.days ? WEEK().filter(i => x.days >> i & 1).map(i => 'sun mon tue wed thu fri sat'.split(' ')[i]).join(' ') : new Date(x.at).toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })} ${String(Math.floor((x.days ? x.t : minsOf(x.at)) / 60)).padStart(2, '0')}:${String((x.days ? x.t : minsOf(x.at)) % 60).padStart(2, '0')}, ${x.what}`), lang: localStorage.getItem('lang') || undefined, now: new Date().toLocaleString('en', { dateStyle: 'full', timeStyle: 'short' }) + weather2(), place: r.team ? `This is the team chat "${r.name}" with ${r.m.map(m => m.name).join(', ')}. Say your part, and bring in the one who knows better.` : '', ...more });
   /** What goes to your own brain: everything he knows, written down right here. Nothing of it passes through our server. */
   let own = { on: 'rocks' }; const forMine = (w, what) => { if (own.on === 'rocks' || w.read) return w; if (own.on === 'computer') { let n = 0; w = { ...w, chat: w.chat.slice().reverse().filter(m => (n += m.text.length) < 24e3).reverse() }; } return { ...w, messages: MIND.chat({ ...w, text: what.voice?.length ? '{{heard}}' : what.text || '', picture: what.picture }) }; };
   const line = (r, q) => r.team ? r.id + '-' + q.id : q.id;
@@ -66,13 +66,14 @@ if (real) {
       if (a.heard && what.mine) { what.mine[1] = a.heard; r.last = a.heard; if (what.mine.d) { what.mine.d.replaceChildren(); words(what.mine.d, a.heard); } save(); }
       else if (a.remember) { if (note(a.remember)) put(r, ['did', T('Remembered'), null, 'memory']); }
       else if (a.soul) { if (soulLine(q, a.soul)) put(r, ['did', r.team || q !== r ? T('{0} added to his soul', q.name) : T('He added to his soul'), null, 'soul']); }
+      else if (a.later) { const x = plan(q, a); if (x) put(r, ['did', r.team || q !== r ? T('{0} will write {1}', q.name, x) : T('He will write {0}', x), null, 'due']); }
       else if (a.react) { calm(); const m = r.chat.findLast(m => m[0] === 'mine'); if (m && REACTS.includes(a.react)) { m[7] = a.react; reacted(r, m); if (!a.also) { out.push(''); face.feel(a.react); } touch(r); } }
       else if (a.reply) { calm(); reply(r, a.reply, null, by); out.push(bareText(a.reply)); touch(r); }
       else if (a.choose) { calm(); const f = moods(a.choose); r.last = bareText(a.choose); put(r, ['ask', r.last, (a.options || []).map(String).slice(0, 4), null, by || null]); if (!here(r)) r.fresh = true; f[0] ? face.feel(f[0]) : face.actor.play('nod'); out.push(r.last); }
       else if (a.bye) { if (guest?.r === q) bye(r, q); } else if (a.where) lost = true; else if (a.call) calls.push(a); else if (a.browse) trips.push(String(a.browse));
     };
     const w = { ...(what.wish || wish(r, q)), ...more }, tell = new shell.Channel(); let mute = false; tell.onmessage = a => { if (a.raw === undefined) return on(a); const did = MIND.acts(a.raw, w); mute = !did.length; did.forEach(on); };
-    try { await ask('turn', { id: line(r, q), wish: forMine(w, what), text: what.text || '', voice: what.voice || [], picture: what.picture || '', tell }); await wait(.03); if (mute && r.token === token) throw T('Your model said nothing I can use. Try another one in settings.'); }
+    try { if (what.came) what.came.forEach(on); else await ask('turn', { id: line(r, q), wish: forMine(w, what), text: what.text || '', voice: what.voice || [], picture: what.picture || '', tell }); await wait(.03); if (mute && r.token === token) throw T('Your model said nothing I can use. Try another one in settings.'); }
     finally { if (list3) list3.look = null; if (r.token === token) { calm(); busy(r, false); } }
     if (r.token === token) for (const c of calls.slice(0, 2)) if (r.token) await called(r, q, c, (what.deep || 0) + 1);
     if (lost && window.PlaceDoor && r.token === token) {
@@ -100,7 +101,7 @@ if (real) {
       else { await turn(r, what.to || lead(r, what.text || ''), what); if (guest && !r.team && here(r) && (guest.quiet = (guest.quiet || 0) + 1) > 3) bye(r, guest.r); }      // nobody talked to him for a while
       r.pending = null; touch(r);
     } catch (e) {
-      if (e === 'stopped') { r.pending = null; return; } if (e === 'signed out') { ask('sign_out').finally(leaveAll); return; }
+      if (e === 'stopped') { r.pending = null; return; } if (e === 'offline' && what.back) { r.pending = null; return what.back(); } if (e === 'signed out') { ask('sign_out').finally(leaveAll); return; }
       if (e === 'offline') { if (here(r)) offline(r); return lookout(); }
       const full = /^That is all for today/.test(String(e)); if (full) e = T("That's all for today. Full again at {0}. With your own key, in Settings, there is no limit.", hour(Math.ceil(Date.now() / 864e5) * 864e5));
       (r.now || r).feel(full ? 'sleepy' : 'awkward'); const m = ['oops', T(String(e)).slice(0, 220)]; if (here(r)) bubble(m); r.last = m[1];
@@ -125,6 +126,47 @@ if (real) {
     run(r, { mine, voice, wish: w, to: r.team ? (q ? (q.of || q) : undefined) : named2, text: voice ? '' : f?.text !== undefined ? `The file "${f.name}":\n\`\`\`\n${f.text}\n\`\`\`\n${typed || 'Take a look.'}` : typed || t || 'Look at this picture.', picture: f?.big || '' });
   };
   hooks.warm = () => { if (hero.r.busy) return; ask('warm').catch(() => {}); };
+
+  // ---- routines: he writes first. The phone rings (Due.kt), and while this page lives it does the work here. When it does not, a letter left with the phone does
+  const Bell = window.DueDoor, LAST = 24e3, short3 = chat => { let n = 0; return chat.slice().reverse().filter(m => (n += m.text.length) < LAST).reverse(); };      // only the last part of the chat: nobody is here to wait for a long one, and it costs less
+  const nudge2 = what => `(Nobody wrote to you. It is time for something you do by yourself, and this is it: "${what}". Write to them now, the way you talk. If the chat shows it is already settled, just say something small that fits. Do not explain that it was planned.)`;
+  /** He plans something himself. Gives back when, for the line in the chat. */
+  const plan = (q, a) => {
+    const L = q.due ||= [], [y, m, d] = (a.date || '').split('-').map(Number), at = a.days ? 0 : new Date(y, m - 1, d, Math.floor(a.t / 60), a.t % 60).getTime(), now = Date.now(), same = x => x.on && x.days === a.days && (a.days ? x.t === a.t : x.at === at);
+    if (L.length >= MOST || L.some(same) || (!a.days && !(at > now && at < now + 400 * DAY)) || (!a.days && L.filter(x => x.by === 'his' && !x.days && x.at > now).length >= 5)) return '';
+    L.push({ id: newId(), by: 'his', what: a.later, days: a.days, t: a.t, at, on: true, from: now }); Bell?.may(); save(); return a.days ? `${daysOf({ days: a.days }).toLowerCase()} ${hourOf(a.t)}` : whenOf(at);
+  };
+  const looks = new Map(), portrait = r => {      // his face for the notification
+    const key = 'f' + [...JSON.stringify([Object.keys(GEAR).map(k => !!r.gear[k]), r.gear.dye, r.gear.shape, r.body])].reduce((h, c) => (h * 33 ^ c.charCodeAt(0)) >>> 0, 5381).toString(36); if (looks.has(key) || !Wd) return key; looks.set(key, 1); if (Wd.knows(key)) return key;
+    const cv = document.createElement('canvas'), t = r.tint; r.tint = rgbOf(r.body); r.paint(cv, 96, 96, 48, r.gear.hat ? 54 : 48, r.wide ? 26 : 34, { ...r.gear, pop: {} }, sample('happy', ANIMS.happy.dur * .4)); r.tint = t; Wd.wear(key, cv.toDataURL().split(',')[1]); return key;
+  };
+  /** What the phone needs to do them without this page. {{what}}, {{now}} and the weather are filled in when it is time. */
+  let posted = ''; const letters = () => {
+    if (!Bell || !me.user) return; const L = rocks.filter(r => !r.team && r.due?.length);
+    const all = JSON.stringify({ all: L.flatMap(r => r.due.map(({ id, what, days, t, at, on, from }) => ({ id, what, days, t, at, on, from, rock: r.id }))), place: spot2.on && spot2.city ? { city: spot2.city, lat: spot2.lat, lon: spot2.lon } : undefined, rocks: Object.fromEntries(L.map(r => { const w = wish(r, r), text = nudge2('{{what}}'); return [r.id, { name: r.name, face: portrait(r), letter: JSON.stringify({ text, wish: forMine({ ...w, with: undefined, chat: short3(w.chat), now: '{{now}}', can: ['sounds', ...(window.WebDoor ? ['browse', 'look'] : [])] }, { text }) }) }]; })) });
+    if (all !== posted) Bell.tell(posted = all);
+  };
+  hooks.dued = (r, fresh) => { save(); saveNow(); if (fresh) Bell?.may(); };
+  window.DueSays = ok => { due2(ok ? '' : T('Your phone keeps me quiet. Allow notifications in its settings.')); }; const due2 = t => { App.due.say = t; if (screen === 'due' && !dueSet()) dues(); };
+  const lines3 = new Map(), doDue = o => { const r = rocks.find(q => q.id === o.rock), x = r?.due?.find(x => x.id === o.id); if (!r || !x?.on) return; const go3 = (lines3.get(r) || Promise.resolve()).then(() => did3(r, x, o)).catch(() => {}); lines3.set(r, go3); };
+  const did3 = async (r, x, o) => {
+    while (r.busy) await wait(1); if (!rocks.includes(r) || !r.due.includes(x)) return; if (!r.chat.length || Date.now() - (r.at || 0) > 36e5) put(r, ['day', Date.now()]);
+    let later3 = false; const had = r.pending, n = r.chat.length, w = wish(r, r); await run(r, { text: nudge2(x.what), wish: { ...w, chat: short3(w.chat), can: w.can.filter(c => c !== 'later' && c !== 'where') }, back: () => { later3 = true; if (Bell) Bell.back(JSON.stringify(o)); else x.did = 0; } }); r.pending ||= had; if (later3) return;
+    if (!x.days) r.due = r.due.filter(q => q !== x); save(); const say = r.chat.slice(n).filter(m => m[0] === 'his' || m[0] === 'ask').map(m => m[1]).join('\n');
+    if (document.hidden) { if (say) Bell?.knock(JSON.stringify({ chat: r.id, name: r.name, face: portrait(r), say })); } else if (screen === 'home' && !$('#home').classList.contains('find')) list(); if (screen === 'due' && hero.r === r && !dueSet()) dues();
+  };
+  /** The phone rings. True: this page does it. */
+  window.Due = () => { if (!me.user || ['in', 'hello'].includes(screen)) return false; JSON.parse(Bell.take()).forEach(doDue); return true; };
+  /** What they did while the app was closed. It goes through the same door as any answer, so what he wants to remember or look up still happens. */
+  const caught = () => {
+    if (!Bell || !me.user) return; const L = JSON.parse(Bell.came()); if (!L.length) return; Bell.got();
+    for (const o of L) { const r = rocks.find(q => q.id === o.rock), x = r?.due?.find(x => x.id === o.id); if (!r) continue; if (x && !x.days) r.due = r.due.filter(q => q !== x); const w = wish(r, r, { can: ['sounds', ...(window.WebDoor ? ['browse'] : [])] });
+      if (!r.chat.length || o.at - (r.at || 0) > 36e5) put(r, ['day', o.at]); if ('oops' in o) { if (o.full) put(r, ['did', T('No messages left, so he skipped this.')]); } else turn(r, r, { wish: w, came: o.raw === undefined ? o.acts : MIND.acts(o.raw, w) }).catch(() => {}); r.at = o.at; }
+    save();
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) letters(); else { caught(); if (screen === 'home' && !$('#home').classList.contains('find')) list(); } });
+  // without a phone to ring, this page looks at the clock itself, as long as it is open
+  if (!Bell) setInterval(() => { if (!me.user || ['in', 'hello'].includes(screen)) return; const now = Date.now(); for (const r of rocks) for (const x of r.due || []) { const at = x.on && lastDue(x, now); if (!at || at <= (x.did || 0)) continue; x.did = at; save(); if (now - at < (x.days ? 6 : 24) * 36e5) doDue({ id: x.id, rock: r.id, at }); } }, 5000);
 
   // ---- a photo or a file, waiting above the message
   let held = null; hooks.holding = () => held;
@@ -260,7 +302,7 @@ if (real) {
     const f = $('#set form'); f.classList.remove('new'); void f.offsetWidth; f.classList.add('new'); if (['search', 'away'].includes(hero.r.actor.name)) hero.r.actor.play('idle'); ready3(); seat();
   };
   const clean3 = () => { all('#set input').forEach(i => i.value = ''); found = null; mine3 = null; };
-  const keep2 = async what => { try { own = await ask('choose', { own: what }); clean3(); turnTo('top'); hero.r.feel('nod'); } catch (e) { say3(T(String(e)), 'confused'); } };
+  const keep2 = async what => { try { own = await ask('choose', { own: what }); letters(); clean3(); turnTo('top'); hero.r.feel('nod'); } catch (e) { say3(T(String(e)), 'confused'); } };
   $('#toset').onclick = async () => { try { own = await ask('mine') || own; } catch {} clean3(); go('set'); turnTo('top'); count2(); };
   $('#unset').onclick = () => { if (at === 'top') { you(); return go('you'); } if (at === 'models') return turnTo(mine3); if (['think', 'voice', 'lang', 'widgets'].includes(at)) { clean3(); return turnTo('top'); } clean3(); turnTo('think'); };
   $('#tothink').onclick = () => turnTo('think'); $('#tovoice').onclick = () => turnTo('voice'); $('#tocity').onclick = async () => { if (spot2.on) { Object.assign(spot2, { on: false, no: true, city: '', sky: null }); keepSpot(); return turnTo('top'); } const e = $('#tocity em'); e.textContent = T('Looking'); const ok = await locate(true); if (screen !== 'set' || at !== 'top') return; turnTo('top'); if (ok) hero.r.feel('nod'); else { $('#where3').textContent = spot2.why === 'no' ? T("Your phone keeps your city to itself. You can allow it in the phone's settings.") : T("I can't find where you are. Is location on?"); hero.r.feel('confused'); seat(); } }; $('#tolang').onclick = () => turnTo('lang'); $('#towidgets').onclick = () => turnTo('widgets'); all('#set [data-widget]').forEach(b => { b.onclick = () => { widgets(); if (Wd.place(b.dataset.widget)) hero.r.feel('nod'); else say3(T('Hold your home screen, then tap Widgets.'), 'confused'); }; }); $('#toinvite').onclick = () => { code ||= used?.code || ''; sent2 = false; hello('invite', true); }; $('#ourvoice').onclick = () => keep2({ google: '' });
@@ -332,7 +374,7 @@ if (real) {
   { let was = 0; const late = () => { const now = performance.now(); if (document.hidden && !App.manual && rocks.some(r => r.busy)) beat(Math.min(1.2, (now - was) / 1000)); was = now; }; setInterval(late, 200); window.Beat = () => { late(); widgets(); }; }   // Android knocks too (Awake.kt), in case it slows our own clock down
 
   // ---- the back button and the edges of the screen. The Android side calls these
-  const back = () => { if (document.querySelector('.pop.on')) return shutPops(); if (screen === 'home') return $('#home').classList.contains('find') && seek(false); ({ make: () => $('#undo').click(), team: () => $('#alone').click(), chat: () => $('#leave').click(), page: () => $('#shut').click(), soul: () => $('#unsoul').click(), web: webBack, you: () => $('#home2').click(), set: () => $('#unset').click(), vault: () => $('#unvault').click(), off: () => $('#flee').click(), year: () => $('#cheers').click(), hello: () => $('#unhello').hidden || $('#unhello').click() })[screen]?.(); };
+  const back = () => { if (document.querySelector('.pop.on')) return shutPops(); if (screen === 'home') return $('#home').classList.contains('find') && seek(false); ({ make: () => $('#undo').click(), team: () => $('#alone').click(), chat: () => $('#leave').click(), page: () => $('#shut').click(), soul: () => $('#unsoul').click(), due: () => $('#undue').click(), web: webBack, you: () => $('#home2').click(), set: () => $('#unset').click(), vault: () => $('#unvault').click(), off: () => $('#flee').click(), year: () => $('#cheers').click(), hello: () => $('#unhello').hidden || $('#unhello').click() })[screen]?.(); };
   window.Back = () => { const can = !!document.querySelector('.pop.on') || $('#home').classList.contains('find') || !['home', 'in'].includes(screen) && !(screen === 'hello' && $('#unhello').hidden); if (can) back(); return can; };      // the phone's back button. False: nowhere to go
   addEventListener('popstate', () => { back(); if (screen !== 'home' && screen !== 'in') history.pushState({ deep: 1 }, ''); });
   window.Edges = (t, b, keys) => { edge.top = t; edge.bot = keys ? 0 : b; document.documentElement.style.setProperty('--top', t + 'px'); document.documentElement.style.setProperty('--bot', edge.bot + 'px'); if (!keys && body.classList.contains('typing')) document.activeElement?.blur(); seat(); if (screen === 'chat') log.scrollTop = 1e6; };
@@ -342,7 +384,7 @@ if (real) {
   ask('mine').then(o => { if (o) own = o; }).catch(() => {});
   ask('start').then(({ me: user, all }) => {
     me.user = user; if (all?.rocks?.length) { know.notes = all.notes || []; web.lately = all.web || []; unpack(all); }
-    rocks.forEach(r => r.id ||= newId()); initial(); if (user && rocks[0]?.at) { $('#app').animate([{ opacity: 0 }, { opacity: 1 }], 200); home(); return window.Visit(); } if (user) { pebble.at = 0; } go('in'); intro(); if (user) after(7.1, welcome);
+    rocks.forEach(r => r.id ||= newId()); initial(); if (user && rocks[0]?.at) { caught(); $('#app').animate([{ opacity: 0 }, { opacity: 1 }], 200); home(); after(1, () => { letters(); if (Bell) window.Due(); }); return window.Visit(); } if (user) { pebble.at = 0; } go('in'); intro(); if (user) after(7.1, welcome);
   });
   App.live = { me, wish, pack, save: saveNow };
 }

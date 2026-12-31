@@ -1,7 +1,7 @@
 //! The app: a window around the page in ui, and the engine behind it.
 use rocks_engine::{Engine, Say};
 use serde_json::{json, Value};
-use std::sync::Arc;
+use std::{path::PathBuf, sync::{Arc, OnceLock}};
 use tauri::{ipc::Channel, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
@@ -56,13 +56,32 @@ async fn find(rocks: Rocks<'_>, at: String, key: String) -> Result<Value, String
 #[tauri::command]
 fn choose(rocks: Rocks, own: Value) -> Result<Value, String> { rocks.choose(&own) }
 
+/// One engine for the whole app, with a window or without. Two would throw each other out of the account.
+fn engine(folder: PathBuf) -> Arc<Engine> {
+    static ONE: OnceLock<Arc<Engine>> = OnceLock::new();
+    // The tests build it against a pretend server. The app we ship only knows the real one.
+    ONE.get_or_init(|| Arc::new(match option_env!("ROCKS_TEST_SERVER") { Some(at) if cfg!(debug_assertions) => Engine::at(at, folder, 53682), _ => Engine::new(folder) })).clone()
+}
+
+/// A routine while the app is closed (Due.kt).
+#[cfg(target_os = "android")]
+mod due {
+    use jni::{objects::{JClass, JString}, sys::jstring, JNIEnv};
+    #[no_mangle]
+    pub extern "system" fn Java_com_dotmoon_rocks_Native_run(mut env: JNIEnv, _: JClass, folder: JString, letter: JString, now: JString, place: JString) -> jstring {
+        let mut text = |s: &JString| env.get_string(s).map(String::from).unwrap_or_default();
+        let (folder, letter, now, place) = (text(&folder), text(&letter), text(&now), text(&place));
+        let did = tauri::async_runtime::block_on(super::engine(folder.into()).errand(&letter, &now, &serde_json::from_str(&place).unwrap_or_default()));
+        env.new_string(did.to_string()).map_or(std::ptr::null_mut(), |s| s.into_raw())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| { let folder = app.path().app_data_dir()?;
-            // The tests build it against a pretend server. The app we ship only knows the real one.
-            app.manage(Arc::new(match option_env!("ROCKS_TEST_SERVER") { Some(at) if cfg!(debug_assertions) => Engine::at(at, folder, 53682), _ => Engine::new(folder) })); Ok(()) })
+            app.manage(engine(folder)); Ok(()) })
         .invoke_handler(tauri::generate_handler![start, save, sign_in, never_mind, sign_out, warm, turn, hands, did, see, stop, mine, usage, join, sky, find, choose])
         .run(tauri::generate_context!())
         .expect("Rocks could not start");
