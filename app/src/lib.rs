@@ -1,4 +1,8 @@
 //! The app: a window around the page in ui, and the engine behind it.
+#[cfg(any(windows, target_os = "linux"))]
+mod desk;
+#[cfg(any(windows, target_os = "linux"))]
+mod dock;
 use rocks_engine::{Engine, Say};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -58,12 +62,19 @@ fn choose(rocks: Rocks, own: Value) -> Result<Value, String> { rocks.choose(&own
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
+    let app = tauri::Builder::default().plugin(tauri_plugin_opener::init());
+    #[cfg(any(windows, target_os = "linux"))]
+    let app = app.plugin(tauri_plugin_global_shortcut::Builder::new().build()).manage(Arc::new(desk::Work::default())).manage(dock::Dock::default());
+    app
         .setup(|app| { let folder = app.path().app_data_dir()?;
             // The tests build it against a pretend server. The app we ship only knows the real one.
-            app.manage(Arc::new(match option_env!("ROCKS_TEST_SERVER") { Some(at) if cfg!(debug_assertions) => Engine::at(at, folder, 53682), _ => Engine::new(folder) })); Ok(()) })
-        .invoke_handler(tauri::generate_handler![start, save, sign_in, never_mind, sign_out, warm, turn, hands, did, see, stop, mine, usage, join, sky, find, choose])
+            app.manage(Arc::new(match option_env!("ROCKS_TEST_SERVER") { Some(at) if cfg!(debug_assertions) => Engine::at(at, folder, 53682), _ => Engine::new(folder) }));
+            #[cfg(any(windows, target_os = "linux"))]
+            dock::wake(app.handle());
+            Ok(()) })
+        .invoke_handler(tauri::generate_handler![start, save, sign_in, never_mind, sign_out, warm, turn, hands, did, see, stop, mine, usage, join, sky, find, choose,
+            #[cfg(any(windows, target_os = "linux"))] desk::desk_state, #[cfg(any(windows, target_os = "linux"))] desk::desk_allow, #[cfg(any(windows, target_os = "linux"))] desk::desk_answer, #[cfg(any(windows, target_os = "linux"))] desk::desk_back, #[cfg(any(windows, target_os = "linux"))] desk::desk_stop, #[cfg(any(windows, target_os = "linux"))] desk::desk_isle, #[cfg(any(windows, target_os = "linux"))] desk::desk_home, #[cfg(any(windows, target_os = "linux"))] desk::desk_job,
+            #[cfg(any(windows, target_os = "linux"))] dock::dock_ready, #[cfg(any(windows, target_os = "linux"))] dock::dock_crew, #[cfg(any(windows, target_os = "linux"))] dock::dock_size, #[cfg(any(windows, target_os = "linux"))] dock::dock_hide, #[cfg(any(windows, target_os = "linux"))] dock::dock_say, #[cfg(any(windows, target_os = "linux"))] dock::dock_edge, #[cfg(any(windows, target_os = "linux"))] dock::dock_keys, #[cfg(any(windows, target_os = "linux"))] dock::dock_open])
         .run(tauri::generate_context!())
         .expect("Rocks could not start");
 }

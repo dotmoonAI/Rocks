@@ -12,4 +12,9 @@ faces = ''.join(f"@font-face{{font-family:Inter;font-weight:500;font-display:blo
 page = re.sub(r'<link rel="stylesheet" href="https://fonts[^>]*>', lambda _: f'<style>{faces}</style>', page)
 for mark, file in {'ENGINE': engine, 'NAMES': (root / 'names.js').read_text(), 'MODELS': (root / 'models.js').read_text(), 'MIND': re.sub(r'^export ', '', (root / 'supabase' / 'functions' / 'rocks' / 'mind.js').read_text(), flags=re.M), 'WORDS': (here / 'words.js').read_text(), 'CAMP': (here / 'camp.js').read_text(), 'YEAR': (here / 'year.js').read_text(), 'WEB': (here / 'web.js').read_text().replace("/*HANDS*/''", json.dumps((here / 'hands.js').read_text().strip().rstrip(';'))), 'LIVE': (here / 'live.js').read_text()}.items(): page = page.replace(f'/*{mark}*/', file)
 for out in (here / 'out', root / 'app' / 'ui'): out.mkdir(exist_ok=True); (out / 'index.html').write_text(page)
+desk = here / 'desk'; part = lambda n: (desk / n).read_text()   # the windows on top of a computer screen
+for name, stage in (('ghost.html', 'stage.js'), ('dock.html', 'dock.js')):
+    small = (desk / 'ghost.html').read_text()
+    for mark, text in {'FACES': faces, 'ENGINE': engine, 'GHOST': part('ghost.js'), 'ISLE': part('isle.js') if name == 'ghost.html' else '', 'STAGE': part(stage)}.items(): small = small.replace(f'/*{mark}*/', text)
+    for out in (here / 'out', root / 'app' / 'ui'): (out / name).write_text(small)
 print(len(page) // 1024, 'KB')

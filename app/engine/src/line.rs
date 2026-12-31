@@ -1,4 +1,4 @@
-//! The line to Google's Live models. They do three things: hear a voice note, read his messages out loud, and be the hands in Rocky Browser.
+//! The line to Google's Live models. They do three things: hear a voice note, read his messages out loud, and be the hands, in Rocky Browser or on your computer.
 //! Our server opens the door, then this device talks to Google itself. When one model fails, the next one steps in.
 use crate::{brain::Act, Engine, OFFLINE, STOPPED};
 use futures_util::{SinkExt, StreamExt};
@@ -61,7 +61,7 @@ impl Engine {
             let (mut from, mut moves, mut busy, mut past, mut now, mut fresh) = (0, 0, Duration::ZERO, vec![], (page.to_string(), picture.to_string()), 0);
             loop {
                 let mut line = self.any(wish, from).await?; let (step, before) = (line.step, moves);
-                match self.work(&mut line, job, &mut now, &mut past, &mut moves, &mut busy, &mut hear, &tell).await {
+                match self.work(&mut line, wish["desk"] == true, job, &mut now, &mut past, &mut moves, &mut busy, &mut hear, &tell).await {
                     Ok(done) => { tell(json!({ "done": done })); return Ok(()) }
                     // A line only lasts so long. Hung up in the middle of good work, he calls the same one again.
                     Err(Next) if moves > before + 3 && fresh < 8 => { fresh += 1; from = step; }
@@ -78,9 +78,9 @@ impl Engine {
     fn seen(&self, id: &str, what: Seen) { if let Some(s) = self.lines.lock().unwrap().get(id) { if let Some(d) = s.eyes.lock().unwrap().as_ref() { let _ = d.send(what); } } }
 
     #[allow(clippy::too_many_arguments)]
-    async fn work(&self, line: &mut Line, job: &str, now: &mut (String, String), past: &mut Vec<String>, moves: &mut usize, busy: &mut Duration, hear: &mut mpsc::UnboundedReceiver<Seen>, tell: &impl Fn(Act)) -> Result<String, Next> {
+    async fn work(&self, line: &mut Line, desk: bool, job: &str, now: &mut (String, String), past: &mut Vec<String>, moves: &mut usize, busy: &mut Duration, hear: &mut mpsc::UnboundedReceiver<Seen>, tell: &impl Fn(Act)) -> Result<String, Next> {
         let done = if past.is_empty() { String::new() } else { format!("\n\nYou already did this, go on from here:\n{}", past[past.len().saturating_sub(40)..].join("\n")) };
-        if !now.1.is_empty() { line.show(&now.1)?; tokio::time::sleep(LOOK).await; } line.write(&format!("The job: {job}{done}\n\nThe browser now:\n{}", now.0))?; let mut quiet = 0;
+        if !now.1.is_empty() { line.show(&now.1)?; tokio::time::sleep(LOOK).await; } line.write(&format!("The job: {job}{done}\n\nThe {} now:\n{}", if desk { "computer" } else { "browser" }, now.0))?; let mut quiet = 0;
         loop {
             let began = Instant::now(); let late = began + Duration::from_secs(30);
             let m = loop { tokio::select! { m = line.next(late.saturating_duration_since(Instant::now())) => break m, s = hear.recv() => if let Some(Seen::Look(p)) = s { line.show(&p)?; } } }; *busy += began.elapsed(); let m = m?;
@@ -120,6 +120,8 @@ impl Engine {
             let sent = self.http.post(format!("{}/functions/v1/rocks", self.server)).bearer_auth(self.token().await?).json(&ask).send().await.map_err(|_| OFFLINE)?;
             let (status, door) = (sent.status().as_u16(), sent.json::<Value>().await.unwrap_or_default());
             match status {
+                // A server from before this would hand out hands for the browser, and they do not fit here.
+                200 if wish["desk"] == true && door["desk"] != true => return Err("The Rocks server cannot help with a computer yet. Update Rocks, or try again later.".into()),
                 200 => { let door = if mine { self.my_door(&door).await? } else { Some(door) }; if let Some(door) = door { if let Some(line) = open(&door, step, who(wish)).await { return Ok(line) } } }
                 502 => {}
                 410 => { // that was the last one. If some were only resting, wake them up once
