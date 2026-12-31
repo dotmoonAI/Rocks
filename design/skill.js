@@ -37,10 +37,10 @@ const setSkill = (s, from2, name = '', hint) => {
 };
 const unsetSkill = () => { all('#skill input,#skill textarea').forEach(i => i.blur()); skillMode(false); skillRows(); seat(); };
 /** Your words roll up and go in. */
-const swallow = (box, done) => {
-  if (still || !hero.R) return done(); const a = app.getBoundingClientRect(), b = box.getBoundingClientRect(), d = document.createElement('div'); $('#gist')?.remove(); d.id = 'gist'; d.append(Object.assign(document.createElement('span'), { textContent: box.value ?? box.textContent })); $('#hero').before(d);
-  skill.ball = { d, done, t: 0, x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2, w: b.width, h: b.height, r: box.value === undefined ? 20 : 30, mix: 0, from: box.value === undefined ? hex(hero.r.tint) : '#26262b' }; ballPut(skill.ball);
-}, ballPut = o => { const s = o.d.style; s.width = o.w + 'px'; s.height = o.h + 'px'; s.borderRadius = lerp(o.r, Math.min(o.w, o.h) / 2, clamp(o.mix * 1.05)) + 'px'; s.transform = `translate(${o.x - o.w / 2}px,${o.y - o.h / 2}px)`; s.background = `color-mix(in srgb,${hex(hero.r.tint)} ${Math.round(o.mix * 100)}%,${o.from})`; o.d.firstChild.style.opacity = clamp(1 - o.t * 7); };
+const swallow = (box, done, small) => {      // small: in the chat, where he sits under the last message
+  if (still || !hero.R) return done?.(); const a = app.getBoundingClientRect(), b = box.getBoundingClientRect(), d = document.createElement('div'); $('#gist')?.remove(); d.id = 'gist'; if (small) { d.className = 'small'; d.style.color = inkOn(hero.r.body); } d.append(Object.assign(document.createElement('span'), { textContent: box.value ?? box.textContent })); $('#hero').before(d);
+  skill.ball = { d, done, small, t: 0, x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2, w: b.width, h: b.height, r: small ? 20 : 30, mix: small ? 1 : 0, from: '#26262b' }; ballPut(skill.ball);
+}, ballPut = o => { const s = o.d.style; s.width = o.w + 'px'; s.height = o.h + 'px'; s.borderRadius = lerp(o.r, Math.min(o.w, o.h) / 2, clamp(o.t * 6)) + 'px'; s.transform = `translate(${o.x - o.w / 2}px,${o.y - o.h / 2}px)`; s.background = `color-mix(in srgb,${hex(hero.r.tint)} ${Math.round(o.mix * 100)}%,${o.from})`; o.d.firstChild.style.opacity = clamp(1 - o.t * 7); };
 const keepSkill = () => {
   const name = cutName($('#skillname').value), how = $('#skillhow').value.trim().slice(0, HOW); if (!name || !how) return; const L = know.skills, was = L.find(s => s.id === skill.id) || skillOf(name), changed = !was || was.how !== how || was.name !== name;
   if (was) Object.assign(was, { name, how }, changed && { at: Date.now() }); else { if (L.length >= SKILLS) return; L.push({ id: Math.random().toString(36).slice(2, 10), name, how, at: Date.now() }); }
@@ -55,8 +55,8 @@ $('#skilldrop').onclick = e => { if (e.target.textContent !== T('Really?')) { e.
   for (const i of [$('#skillname'), $('#skillhow')]) { i.oninput = reads; i.onfocus = () => type(true); i.onblur = () => type(false); } }
 const skillTick = dt => {
   if (screen === 'skill' && !still) { const was = skill.h + skill.low; glide(skill, 'h', skill.th, hero.w, dt); glide(skill, 'low', 0, hero.w, dt); if (Math.abs(skill.h + skill.low - was) > .01 || skill.moved) { skill.moved = Math.abs(skill.h - skill.th) + Math.abs(skill.low) > .02; if (!skill.moved) { skill.h = skill.th; skill.low = 0; } skillPut(); } }
-  const o = skill.ball; if (!o) return; o.t += dt; const up = o.t > .24, size = up ? Math.min(30, hero.R * .8) : 54; glide(o, 'w', size, 19, dt); glide(o, 'h', size, 17, dt); glide(o, 'mix', 1, 15, dt); if (up) { glide(o, 'x', hero.x, 9.5, dt); glide(o, 'y', hero.y, 9.5, dt); } ballPut(o);
-  const far = Math.hypot(o.x - hero.x, o.y - hero.y); hero.r.look = [clamp((o.x - hero.x) / 160, -.5, .5), clamp((o.y - hero.y) / 260, -.5, .55)];
-  if (o.t > 2 || (up && far < Math.max(3, hero.R * .45))) { o.d.remove(); skill.ball = null; hero.r.look = null; o.done(); }
+  const o = skill.ball; if (!o) return; o.t += dt; const up = o.t > .24, size = o.small ? 18 : up ? Math.min(30, hero.R * .8) : 54, a = o.small && app.getBoundingClientRect(), b = a && mini.getBoundingClientRect(), to = b ? { x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height * .58, R: 16 } : hero; if (b && !b.width) { o.d.remove(); skill.ball = null; hero.r.look = null; return; } glide(o, 'w', size, 19, dt); glide(o, 'h', size, 17, dt); glide(o, 'mix', 1, 15, dt); if (up) { glide(o, 'x', to.x, 9.5, dt); glide(o, 'y', to.y, 9.5, dt); } ballPut(o);
+  const far = Math.hypot(o.x - to.x, o.y - to.y); hero.r.look = [clamp((o.x - to.x) / 160, -.5, .5), clamp((o.y - to.y) / 260, -.5, .55)];
+  if (o.t > 2 || (up && far < Math.max(3, to.R * .45))) { o.d.remove(); skill.ball = null; hero.r.look = null; o.done?.(); }
 };
 if (!real) know.skills = [{ id: 'a', name: 'My emails', how: 'Short. No hello, no "hope you are well".\nSign with M.', at: 3 }, { id: 'b', name: 'Recipes', how: 'One pan, for two. Tell me the time first.', at: 2 }, { id: 'c', name: 'Bad news', how: 'Straight away. No sandwich.', at: 1 }];

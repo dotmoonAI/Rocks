@@ -13,7 +13,7 @@ export const BRAINS = [
   { model: 'particle-ai/particle-1:free', reasoning: { enabled: false }, provider: {}, free: true },
 ];
 
-export type Talk = { rock?: unknown; soul?: unknown; place?: unknown; team?: unknown; notes?: unknown; plans?: unknown; good?: unknown; bad?: unknown; chat?: unknown; now?: unknown; called?: unknown; can?: unknown; text?: unknown; picture?: unknown };
+export type Talk = { rock?: unknown; soul?: unknown; place?: unknown; team?: unknown; notes?: unknown; plans?: unknown; skills?: unknown; good?: unknown; bad?: unknown; chat?: unknown; now?: unknown; called?: unknown; can?: unknown; text?: unknown; picture?: unknown };
 
 let spent = { at: 0, today: 0 };
 /** Over the day's money, only the free one is left. Asked for once a minute, and never makes anyone wait twice. */
@@ -38,7 +38,7 @@ async function think(w: Talk, messages: unknown[], key: string, poor: boolean): 
     if (poor && !free) continue;
     const t = Date.now(), r = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(w.picture ? 25_000 : 18_000), headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', 'x-title': 'Rocks' }, body: JSON.stringify({ ...brain, messages, max_tokens: 2500, temperature: .9 }) }).catch(() => null);
     const said = await r?.json().catch(() => null), text = said?.choices?.[0]?.message?.content;
-    if (r?.ok && typeof text === 'string') { const did = acts(text, w) as Act[]; if (did.some(a => a.reply || a.react || a.choose || a.call || a.browse || a.where || a.later)) return { status: 200, acts: did, by: brain.model, ms: Date.now() - t }; }
+    if (r?.ok && typeof text === 'string') { const did = acts(text, w) as Act[]; if (did.some(a => a.reply || a.react || a.choose || a.call || a.browse || a.where || a.later || a.skill)) return { status: 200, acts: did, by: brain.model, ms: Date.now() - t }; }
     console.error('brain', brain.model, r?.status ?? 'did not answer', String(said?.error?.message ?? '').replaceAll(key, '<key>').slice(0, 200));   // never what was said
   }
   return { status: 410 };
