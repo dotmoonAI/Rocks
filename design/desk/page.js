@@ -3,16 +3,16 @@
 const desk = { can: false, on: false, edge: 'right', keys: '', by: null, need: null }, tell4 = (c, a) => shell.invoke(c, a), EDGES4 = ['right', 'left', 'top', 'bottom'];
 /** Everybody keeps the body he was born with, and nobody gets one twice while there are some left. White and round is Pebble. */
 const formOf = r => { if (r.form) return r.form; if (r.name === 'Pebble') return r.form = 'Round'; const F = Object.keys(FORMS).slice(1), used = rocks.filter(q => q !== r).map(q => q.form), n = [...(r.id || r.name)].reduce((a, ch) => a * 31 + ch.charCodeAt(0) >>> 0, 11), free = F.filter(f => !used.includes(f)); return r.form = (free.length ? free : F)[n % (free.length || 8)]; };
-const deskLook = q => { return { name: q.name, colour: q.body, form: formOf(q) }; };
+const deskLook = q => { return { id: q.id, name: q.name, colour: q.body, form: formOf(q) }; };
 const onDesk = () => {
   const key = Rock.prototype.key, was = Rock.prototype.step; Rock.prototype.key = function (p, gear, k) { return key.call(this, p, {}, k) + formOf(this.of || this); }; Rock.prototype.step = function (dt) { for (const k in GEAR) this.gear[k] = false; return was.call(this, dt); };   // no hats and glasses here: the body is enough
   Rock.prototype.ink = function (c, r, p, x, y, w, h, drop, R) { if (R <= .5) return; c.setTransform(1, 0, 0, 1, 0, 0); drawGhost(c, p, hex(this.tint), formOf(this.of || this), x + w / 2, y + h / 2 + drop, R * r); };
-  const style = document.createElement('style'); style.textContent = '#wear{display:none!important}'; document.head.append(style);
-  setInterval(crew4, 900); window.__TAURI__?.event?.listen('dock', e => { const r = rocks.find(q => q.id === e.payload.id); if (r && !r.busy) hooks.dock?.(r, String(e.payload.text)); });
+  $('#wear').style.setProperty('display', 'none', 'important');
+  setInterval(crew4, 900); window.__TAURI__?.event?.listen('dock', e => { const r = rocks.find(q => q.id === e.payload.id); if (r && !r.busy) hooks.dock?.(r, String(e.payload.text)); }, { target: 'main' });
 };
 /** What the dock shows. Only sent when something is different. */
 let sent4 = ''; const crew4 = () => {
-  const L = rocks.filter(r => !r.team).slice(0, 9).map(r => ({ id: r.id, ...deskLook(r), busy: !!r.busy, word: T('Working'), away: desk.by?.q === r, need: r.chat.at(-1)?.[0] === 'ask' && !r.chat.at(-1)[3], fresh: !!r.fresh, last: r.last, lines: r.chat.filter(m => m[1] && ['mine', 'his', 'ask'].includes(m[0])).slice(-5).map(m => [m[0] === 'mine' ? 0 : 1, String(m[1]).slice(0, 400)]), feels: r.actor.name })), s = JSON.stringify(L);
+  const L = rocks.filter(r => !r.team).slice(0, 9).map(r => ({ ...deskLook(r), busy: !!r.busy, word: T('Working'), away: desk.by?.q === r, need: r.chat.at(-1)?.[0] === 'ask' && !r.chat.at(-1)[3], fresh: !!r.fresh, last: r.last, lines: r.chat.filter(m => m[1] && ['mine', 'his', 'ask'].includes(m[0])).slice(-5).map(m => [m[0] === 'mine' ? 0 : 1, String(m[1]).slice(0, 400)]), feels: r.actor.name })), s = JSON.stringify(L);
   if (s !== sent4) { sent4 = s; tell4('dock_crew', { crew: L }).catch(() => {}); }
 };
 /** One job on this computer. The engine does the moves and asks you in the isle. It also says so here. */

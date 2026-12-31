@@ -5,29 +5,48 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
+const NOOK: (f64, f64) = (302., 360.);
 pub const KEYS: &str = "Ctrl+Super+Space";
 #[derive(Default)]
-pub struct Dock { crew: Mutex<Value> }
+pub struct Dock { crew: Mutex<Value>, seats: Mutex<Value> }
 
 fn edge(app: &AppHandle) -> String { kept(app)["edge"].as_str().filter(|e| ["left", "right", "top", "bottom"].contains(e)).unwrap_or("right").into() }
-fn tell(app: &AppHandle) { let crew = app.state::<Dock>().crew.lock().unwrap().clone(); let _ = app.emit_to("dock", "dock", json!({ "crew": crew, "edge": edge(app) })); }
+fn tell(app: &AppHandle) { let crew = app.state::<Dock>().crew.lock().unwrap().clone(); say(app, json!({ "crew": crew, "edge": edge(app) })); }
+fn say(app: &AppHandle, v: Value) { for w in ["dock", "nook"] { let _ = app.emit_to(w, "dock", &v); } }
+
+/// Where he sits in the dock right now, on your screen. Nothing while the dock is away.
+pub fn seat(app: &AppHandle, id: &str) -> Option<[f64; 2]> { let w = app.get_webview_window("dock").filter(|w| w.is_visible().unwrap_or(false))?; let (at, k) = (w.outer_position().ok()?, w.scale_factor().ok()?); let s = app.state::<Dock>().seats.lock().unwrap()[id].clone(); Some([at.x as f64 + s[0].as_f64()? * k, at.y as f64 + s[1].as_f64()? * k]) }
+/// He is back in it.
+pub fn home(app: &AppHandle) { let _ = app.emit_to("dock", "dock", json!({ "home": true })); }
 
 /// There when you call it, gone when you call it again.
 pub fn toggle(app: &AppHandle) {
     match app.get_webview_window("dock") {
-        Some(w) => { let there = w.is_visible().unwrap_or(false); let _ = app.emit_to("dock", "dock", json!({ "show": !there })); if !there { tell(app); let _ = w.show(); let _ = w.set_focus(); } }
-        None => { let _ = WebviewWindowBuilder::new(app, "dock", WebviewUrl::App("dock.html".into())).title("Rocks dock").inner_size(84., 84.).transparent(true).decorations(false).shadow(false).resizable(cfg!(target_os = "linux")).always_on_top(true).skip_taskbar(true).visible(false).build(); }
+        Some(w) => { let there = w.is_visible().unwrap_or(false); say(app, json!({ "show": !there })); if there { chat(app, None) } else { tell(app); let _ = w.show(); let _ = w.set_focus(); } }
+        None => { let _ = WebviewWindowBuilder::new(app, "dock", WebviewUrl::App("dock.html".into())).title("Rocks dock").inner_size(84., 84.).transparent(true).decorations(false).shadow(false).resizable(cfg!(target_os = "linux")).always_on_top(true).skip_taskbar(true).visible(false).build();
+            let _ = WebviewWindowBuilder::new(app, "nook", WebviewUrl::App("dock.html#chat".into())).title("Rocks chat").inner_size(NOOK.0, NOOK.1).transparent(true).decorations(false).shadow(false).resizable(false).always_on_top(true).skip_taskbar(true).visible(false).build(); }
     }
 }
+/// The small chat next to the dock. A window of its own, so the dock never has to move for it.
+fn chat(app: &AppHandle, id: Option<String>) {
+    let (Some(n), Some(d)) = (app.get_webview_window("nook"), app.get_webview_window("dock")) else { return }; say(app, json!({ "chat": id })); if id.is_none() { let _ = n.hide(); return }
+    let (Ok(at), Ok(size), Ok(k)) = (d.outer_position(), d.outer_size(), d.scale_factor()) else { return }; let (at, size) = (at.to_logical::<f64>(k), size.to_logical::<f64>(k)); let (x, y) = (at.x + (size.width - NOOK.0) / 2., at.y + (size.height - NOOK.1) / 2.);
+    let (x, y) = match edge(app).as_str() { "left" => (at.x + size.width + 10., y), "top" => (x, at.y + size.height + 10.), "bottom" => (x, at.y - NOOK.1 - 10.), _ => (at.x - NOOK.0 - 10., y) }; let _ = n.set_position(tauri::LogicalPosition::new(x, y)); let _ = n.show(); let _ = n.set_position(tauri::LogicalPosition::new(x, y)); let _ = n.set_focus();
+    // Some window managers only give it the keyboard once it is really there.
+    std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(90)); if !n.is_focused().unwrap_or(true) { let _ = n.set_focus(); } });
+}
+#[tauri::command]
+pub fn dock_chat(app: AppHandle, id: Option<String>) { chat(&app, id) }
 /// The page has loaded and wants to know who is there.
 #[tauri::command]
-pub fn dock_ready(app: AppHandle) { tell(&app); if let Some(w) = app.get_webview_window("dock") { let _ = w.show(); let _ = w.set_focus(); } let _ = app.emit_to("dock", "dock", json!({ "show": true })); }
+pub fn dock_ready(app: AppHandle, win: tauri::WebviewWindow) { tell(&app); if win.label() != "dock" { return } if let Some(w) = app.get_webview_window("dock") { let _ = w.show(); let _ = w.set_focus(); } let _ = app.emit_to("dock", "dock", json!({ "show": true })); }
 /// All your Rocks, how they look and what they are up to. The app says it whenever that changes.
 #[tauri::command]
 pub fn dock_crew(app: AppHandle, dock: State<Dock>, crew: Value) { *dock.crew.lock().unwrap() = crew; tell(&app); }
 /// It got bigger or smaller. It sticks to its edge.
 #[tauri::command]
-pub fn dock_size(app: AppHandle, w: f64, h: f64) {
+pub fn dock_size(app: AppHandle, dock: State<Dock>, w: f64, h: f64, seats: Value) {
+    *dock.seats.lock().unwrap() = seats;
     let (Some(win), Ok(Some(m))) = (app.get_webview_window("dock"), app.primary_monitor()) else { return }; let k = m.scale_factor(); let (at, all) = (m.position().to_logical::<f64>(k), m.size().to_logical::<f64>(k));
     let (x, y) = match edge(&app).as_str() { "left" => (0., (all.height - h) / 2.), "top" => ((all.width - w) / 2., 0.), "bottom" => ((all.width - w) / 2., all.height - h), _ => (all.width - w, (all.height - h) / 2.) };
     let _ = win.set_size(tauri::LogicalSize::new(w, h)); let _ = win.set_position(tauri::LogicalPosition::new(at.x + x, at.y + y));

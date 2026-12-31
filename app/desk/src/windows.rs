@@ -115,6 +115,8 @@ impl Desk {
         loop { let mut one = [None]; if list.Next(&mut one, None).is_err() { break } let Some(i) = one[0].take() else { break }; let get = |how| i.GetDisplayName(how).ok().map(|p| { let s = p.to_string().unwrap_or_default(); CoTaskMemFree(Some(p.0 as *const c_void)); s }); let (Some(name), Some(id)) = (get(SIGDN_NORMALDISPLAY), get(SIGDN_PARENTRELATIVEPARSING)) else { continue }; all.push(App { app: id.rsplit('\\').next().unwrap_or_default().into(), name, id }) }
         let by = |f: &dyn Fn(&str, &str) -> bool| all.iter().filter(|a| !a.id.starts_with("http")).find(|a| f(&a.name.to_lowercase(), &a.app.to_lowercase())).cloned(); by(&|n, a| n == want || a.trim_end_matches(".exe") == want).or_else(|| by(&|n, _| n.starts_with(&want))).or_else(|| by(&|n, _| n.split_whitespace().any(|w| w == want) || (want.len() > 3 && n.contains(&want))))
     } }
+    /// When one of our own windows is in front, the one you had before it comes back.
+    pub fn aside(&self, ours: &[u32]) { if ours.contains(&self.front().pid) { if let Some(w) = self.all().into_iter().find(|w| { let f = self.about(*w); !f.at.empty() && !f.title.is_empty() && !unsafe { IsIconic(*w) }.as_bool() && !ours.contains(&f.pid) }) { unsafe { let _ = SetForegroundWindow(w); } } } }
     pub fn launch(&self, a: &App) -> Result<(), String> { shell(&format!("shell:AppsFolder\\{}", a.id)) }
     pub fn visit(&self, url: &str) -> Result<(), String> { shell(url) }
 

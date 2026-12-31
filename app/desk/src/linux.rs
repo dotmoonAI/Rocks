@@ -145,8 +145,11 @@ impl Desk {
         by(&|n, a| n == want || a == want).or_else(|| by(&|n, _| n.starts_with(&want))).or_else(|| by(&|n, _| n.split_whitespace().any(|w| w == want) || (want.len() > 3 && n.contains(&want))))
     }
     /// Brings it to the front when it is already open.
+    fn forward(&self, w: u32) -> Result<(), String> { let e = xproto::ClientMessageEvent::new(32, w, self.atom("_NET_ACTIVE_WINDOW"), [2u32, 0, 0, 0, 0]); self.x.send_event(false, self.root, xproto::EventMask::SUBSTRUCTURE_REDIRECT | xproto::EventMask::SUBSTRUCTURE_NOTIFY, e).map_err(no)?; self.x.flush().map_err(no) }
+    /// When one of our own windows is in front, the one you had before it comes back.
+    pub fn aside(&self, ours: &[u32]) { if ours.contains(&self.front().pid) { if let Some(w) = self.all().into_iter().rev().find(|w| self.shown(*w) && !ours.contains(&self.about(*w).pid)) { let _ = self.forward(w); } } }
     pub fn launch(&self, a: &App) -> Result<(), String> {
-        let app = a.app.to_lowercase(); if let Some(w) = self.all().into_iter().rev().find(|w| self.about(*w).app.to_lowercase() == app) { let e = xproto::ClientMessageEvent::new(32, w, self.atom("_NET_ACTIVE_WINDOW"), [2u32, 0, 0, 0, 0]); self.x.send_event(false, self.root, xproto::EventMask::SUBSTRUCTURE_REDIRECT | xproto::EventMask::SUBSTRUCTURE_NOTIFY, e).map_err(no)?; return self.x.flush().map_err(no) }
+        let app = a.app.to_lowercase(); if let Some(w) = self.all().into_iter().rev().find(|w| self.about(*w).app.to_lowercase() == app) { return self.forward(w) }
         start(&a.run)
     }
     pub fn visit(&self, url: &str) -> Result<(), String> { start(&["xdg-open".into(), url.into()]) }

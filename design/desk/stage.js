@@ -13,7 +13,7 @@ function isle(v) {
   else if (v.end === 'done') I.to('done', say('done'), short(v.text || '', 60)); else if (v.end) I.to('done', say(v.end), v.end === 'stuck' ? short(v.text || '', 60) : '');
 }
 function begin(v) {
-  clearTimeout(S.later); Object.assign(S, { lines: v.lines || {}, job: v.job, name: v.look?.name || 'Pebble', live: true, rect: '', placed: '' }); const up = v.edge === 'top'; S.isle = new Isle({ x: innerWidth / 2, y: up ? 14 + 64 : innerHeight - 18, name: S.name }); S.isle.up = up;
+  clearTimeout(S.later); Object.assign(S, { lines: v.lines || {}, job: v.job, name: v.look?.name || 'Pebble', live: true, from: v.look?.from || null, rect: '', placed: '' }); const up = v.edge === 'top'; S.isle = new Isle({ x: innerWidth / 2, y: up ? 14 + 64 : innerHeight - 18, name: S.name }); S.isle.up = up; S.isle.sink = 0;
   if (!buttons) { const f = v.look?.from, k = Math.max(20, Math.min(30, innerHeight / 34)); S.g = new Ghost({ colour: v.look?.colour, form: v.look?.form, R: k, w: innerWidth, h: innerHeight }); S.isle.to('work', short(S.job), S.name); S.isle.measure(c); S.isle.step(9); const s = S.isle.seat; Object.assign(S.g, f ? { x: px(f[0]), y: px(f[1]) } : { x: s.x, y: innerHeight + 60 }); Object.assign(S.g.home, s); S.g.goHome(s.R); S.g.be('nod'); if (!S.on) { S.on = true; requestAnimationFrame(frame); } }
   else S.isle.to('work', short(S.job), S.name);
 }
@@ -32,8 +32,8 @@ function hear(v) {
 function where() { const I = S.isle, w = Math.ceil(I.tw), h = Math.ceil(I.th), x = Math.round(I.x - w / 2), y = Math.round(I.y - h), k = [x, y, w, h].join(); if (k === S.rect) return; S.rect = k; ask('desk_isle', { x, y, w, h, on: true }); }
 let was = 0; function frame(now) {
   const dt = Math.min(.05, (now - was) / 1000 || .016), g = S.g, I = S.isle; was = now; const r = devicePixelRatio, W = Math.round(innerWidth * r), H = Math.round(innerHeight * r); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px'; }
-  g.w = innerWidth; g.h = innerHeight; I.measure(c); if (I.up) I.y = 14 + I.h; if (S.leave) { ghostGlide(I, 'sink', 1, 9, dt); I.y = I.up ? 14 + I.h - 120 * I.sink : innerHeight - 18 + 130 * I.sink; if (I.sink > .97) { S.leave = S.on = false; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); ask('desk_isle', { x: 0, y: 0, w: 1, h: 1, on: false }); return; } } else where();
-  I.step(dt); const big = I.mode === 'ask'; Object.assign(g.home, { x: I.x - I.w / 2 + (big ? 52 : 33), y: I.y - I.h + (big ? 52 : 32), R: big ? 32 : 20 }); if (!g.out) g.goHome(g.home.R); g.step(dt);
+  g.w = innerWidth; g.h = innerHeight; I.measure(c); if (I.up) I.y = 14 + I.h; if (S.leave) { if (S.from) { if (!I.sink) { g.nested = false; g.out = false; g.spot = null; } g.home = { x: px(S.from[0]), y: px(S.from[1]), R: 19 }; } ghostGlide(I, 'sink', 1, 9, dt); I.y = I.up ? 14 + I.h - 120 * I.sink : innerHeight - 18 + 130 * I.sink; if (I.sink > .97 && (!S.from || Math.hypot(g.x - g.home.x, g.y - g.home.y) < 1.5)) { S.leave = S.on = false; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); ask('desk_isle', { x: 0, y: 0, w: 1, h: 1, on: false }); return; } } else where();
+  I.step(dt); const big = I.mode === 'ask'; if (!S.leave || !S.from) Object.assign(g.home, { x: I.x - I.w / 2 + (big ? 52 : 33), y: I.y - I.h + (big ? 52 : 32), R: big ? 32 : 20 }); if (!g.out) g.goHome(g.home.R); g.step(dt);
   c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, innerWidth, innerHeight); I.paint(c, g.colour, g.out || Math.hypot(g.x - g.home.x, g.y - g.home.y) > 30); g.paint(c); requestAnimationFrame(frame);
 }
 /** The real buttons, over the drawn ones. Never swapped while they say the same, or your press would get lost. */
@@ -43,4 +43,4 @@ function place() {
   if (I.mode === 'done') return add(I.title, { x: 0, y: 0, w: I.tw, h: I.th }, () => ask('desk_home')); const { yes, no, stop } = I.hit;
   if (yes) add(I.yes, yes, () => I.mode === 'ask' ? ask('desk_answer', { yes: true }) : ask('desk_back')); if (no) add(I.no, no, () => ask('desk_answer', { yes: false })); if (stop) add(say('stop'), stop, () => ask('desk_stop'));
 }
-if (!buttons) document.body.append(cv); document.fonts.load('500 16px Inter', 'Aá').finally(() => tauri.event.listen('desk', e => hear(e.payload)));
+if (!buttons) document.body.append(cv); document.fonts.load('500 16px Inter', 'Aá').finally(() => tauri.event.listen('desk', e => hear(e.payload), { target: buttons ? 'isle' : 'ghost' }));

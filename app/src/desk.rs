@@ -46,13 +46,13 @@ pub fn desk_stop(app: AppHandle, work: Its) { halt(&app, &work) }
 #[tauri::command]
 pub fn desk_isle(app: AppHandle, work: Its, x: f64, y: f64, w: f64, h: f64, on: bool) {
     let Some(win) = app.get_webview_window("isle") else { return }; let k = win.scale_factor().unwrap_or(1.); *work.isle.lock().unwrap() = on.then_some(Spot { x: (x * k) as i32, y: (y * k) as i32, w: (w * k) as i32, h: (h * k) as i32 });
-    if on { let _ = win.set_size(tauri::LogicalSize::new(w, h)); let _ = win.set_position(tauri::LogicalPosition::new(x, y)); let _ = win.show(); } else { let _ = win.hide(); }
+    if on { let _ = win.set_size(tauri::LogicalSize::new(w, h)); let _ = win.set_position(tauri::LogicalPosition::new(x, y)); let _ = win.show(); } else { let _ = win.hide(); if let Some(g) = app.get_webview_window("ghost") { let _ = g.hide(); } crate::dock::home(&app); }
 }
 /// Pressed after he is done: back to the chat.
 #[tauri::command]
 pub fn desk_home(app: AppHandle) { if let Some(m) = app.get_webview_window("main") { let _ = m.unminimize(); let _ = m.show(); let _ = m.set_focus(); } }
 
-fn show(app: &AppHandle, v: Value) { let _ = app.emit_to("ghost", "desk", &v); let _ = app.emit_to("isle", "desk", v); }
+fn show(app: &AppHandle, v: Value) { if v.get("start").is_some() { let _ = app.emit_to("dock", "desk", &v); } let _ = app.emit_to("ghost", "desk", &v); let _ = app.emit_to("isle", "desk", v); }
 fn halt(app: &AppHandle, work: &Work) {
     if !work.running.load(SeqCst) { return } work.stopped.store(true, SeqCst); work.hold.store(true, SeqCst); if let Some(a) = work.answer.lock().unwrap().take() { let _ = a.send(false); }
     work.yours.store(false, SeqCst); work.back.notify_waiters(); app.state::<Arc<Engine>>().stop(ID); show(app, json!({ "end": "stopped" }));
@@ -95,17 +95,17 @@ pub async fn desk_job(app: AppHandle, engine: State<'_, Arc<Engine>>, work: Its<
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn go(app: &AppHandle, engine: Arc<Engine>, work: Arc<Work>, wish: Value, job: String, look: Value, lines: Value, tell: Channel<Value>) -> Result<String, String> {
+async fn go(app: &AppHandle, engine: Arc<Engine>, work: Arc<Work>, wish: Value, job: String, mut look: Value, lines: Value, tell: Channel<Value>) -> Result<String, String> {
     for b in [&work.stopped, &work.hold, &work.yours, &work.asking, &work.touched] { b.store(false, SeqCst) } work.turn.fetch_add(1, SeqCst);
     let desk = Arc::new(Desk::open(work.hold.clone())?);
     // Without this he could not notice you, and then he does not start.
     { let a = app.clone(); work.watching.get_or_init(|| Desk::watch(move |y| felt(&a, &a.state::<Arc<Work>>(), y))).clone().map_err(|_| "I cannot tell your mouse from his here, so he stays off it.")?; }
-    stage(app)?; if let Some(m) = app.get_webview_window("main") { let _ = m.minimize(); } // On Linux a window has to be there before clicks can fall through it.
+    stage(app)?; if let Some(s) = crate::dock::seat(app, look["id"].as_str().unwrap_or_default()) { look["from"] = json!(s) } if let Some(m) = app.get_webview_window("main") { let _ = m.minimize(); } // On Linux a window has to be there before clicks can fall through it.
     if let Some(g) = app.get_webview_window("ghost") { g.show().and_then(|_| g.set_ignore_cursor_events(true)).map_err(|_| "I could not draw on your screen.")?; }
     let at = Arc::new(Mutex::new(Seen::default())); let hands = Arc::new(Hands { app: app.clone(), desk, work: work.clone(), at, may: Default::default(), typed: Default::default(), copied: Default::default(), tell, sites: Default::default() });
     // The page needs a moment the first time.
     for _ in 0..40 { show(app, json!({ "start": { "job": job.chars().take(200).collect::<String>(), "look": look, "lines": lines, "edge": kept(app)["edge"], "size": hands.desk.size() } })); if work.isle.lock().unwrap().is_some() { break } tokio::time::sleep(Duration::from_millis(100)).await }
-    tokio::time::sleep(Duration::from_millis(700)).await; *work.calm.lock().unwrap() = Some(Instant::now() + Duration::from_millis(400));
+    let ours = hands.ours(); hands.with(move |d| d.aside(&ours)).await; tokio::time::sleep(Duration::from_millis(700)).await; *work.calm.lock().unwrap() = Some(Instant::now() + Duration::from_millis(400));
     let (page, picture) = hands.look("").await; let (say, mut moves) = tokio::sync::mpsc::unbounded_channel::<Value>(); let end = Arc::new(Mutex::new(String::new()));
     let doing = async { let mut owed: Vec<String> = vec![]; while let Some(a) = moves.recv().await {
         let (hand, args) = (a["hand"].as_str().unwrap_or_default().to_string(), a["args"].clone()); let mut how = hands.step(&hand, &args).await; if work.stopped.load(SeqCst) { break }
