@@ -1,8 +1,8 @@
 // ---- Rocks on a computer. Only there when the engine says it can: the Rocks get bodies of their own, one of them can borrow
 // your mouse and keyboard, and all of them live in a dock on the edge of your screen that comes when you call it.
 const desk = { can: false, on: false, edge: 'right', keys: '', by: null, need: null }, tell4 = (c, a) => shell.invoke(c, a), EDGES4 = ['right', 'left', 'top', 'bottom'];
-/** Everybody keeps the body he was born with. White and round is Pebble. */
-const formOf = r => r.form ||= r.name === 'Pebble' ? 'Round' : Object.keys(FORMS)[1 + [...(r.id || r.name)].reduce((a, ch) => a * 31 + ch.charCodeAt(0) >>> 0, 11) % 8];
+/** Everybody keeps the body he was born with, and nobody gets one twice while there are some left. White and round is Pebble. */
+const formOf = r => { if (r.form) return r.form; if (r.name === 'Pebble') return r.form = 'Round'; const F = Object.keys(FORMS).slice(1), used = rocks.filter(q => q !== r).map(q => q.form), n = [...(r.id || r.name)].reduce((a, ch) => a * 31 + ch.charCodeAt(0) >>> 0, 11), free = F.filter(f => !used.includes(f)); return r.form = (free.length ? free : F)[n % (free.length || 8)]; };
 const deskLook = q => { return { name: q.name, colour: q.body, form: formOf(q) }; };
 const onDesk = () => {
   const key = Rock.prototype.key, was = Rock.prototype.step; Rock.prototype.key = function (p, gear, k) { return key.call(this, p, {}, k) + formOf(this.of || this); }; Rock.prototype.step = function (dt) { for (const k in GEAR) this.gear[k] = false; return was.call(this, dt); };   // no hats and glasses here: the body is enough
