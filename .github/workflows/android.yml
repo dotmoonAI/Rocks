@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency: { group: android, cancel-in-progress: true }
+concurrency: { group: "android-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   engine:
     runs-on: ubuntu-latest
