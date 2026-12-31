@@ -1,0 +1,1 @@
+{ "app": { "windows": [{"title": "Rocks", "width": 1080, "height": 760, "backgroundColor": "#17171a", "useHttpsScheme": true, "minWidth": 380, "minHeight": 560, "center": true}] } }

@@ -2,7 +2,7 @@
 // The windows are never bigger than what you see, so they take no clicks from what lies under them. The chat is a window of its own.
 const tauri = window.__TAURI__, ask = (c, a) => tauri.core.invoke(c, a).catch(() => {}), cv = document.createElement('canvas'), c = cv.getContext('2d'), SEAT = 58, PAD = 9, WIDE = SEAT + PAD * 2, chatty = location.hash === '#chat', here = { target: chatty ? 'nook' : 'dock' };
 const D = { crew: [], edge: 'right', on: 0, to: 0, open: null, over: -1, size: '', drawn: new Map() }, side = () => D.edge === 'left' || D.edge === 'right', long = () => D.crew.length * SEAT + PAD * 2;
-const bodyOf = r => D.drawn.get(r.id) || D.drawn.set(r.id, { a: new Actor('idle'), k: 0, x: 0, yaw: 0, pitch: 0 }).get(r.id);
+const bodyOf = r => D.drawn.get(r.id) || D.drawn.set(r.id, { a: Object.assign(new Actor('idle'), { t: D.drawn.size * 1.27 }), k: 0, x: 0, yaw: 0, pitch: 0 }).get(r.id);
 const box = document.createElement('form'), log = document.createElement('div'), text = document.createElement('input'); box.append(log, text); text.maxLength = 2000; text.autocomplete = 'off'; document.body.append(chatty ? box : cv);
 /** Where the bar is in the window, for every edge. */
 const plan = () => { const L = long(), v = side(), w = v ? WIDE + 6 : L, h = v ? L : WIDE + 6; return { w, h, bar: v ? { x: D.edge === 'left' ? 6 : 0, y: 0, w: WIDE, h: L } : { x: 0, y: D.edge === 'top' ? 6 : 0, w: L, h: WIDE } }; };
