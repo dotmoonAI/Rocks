@@ -6,9 +6,11 @@ const skill = { on: false, id: '', h: 0, th: 0, low: 0, lh: 0, ball: null, fresh
 const bones = t => { let s = '', at = []; for (let i = 0; i < t.length; i++) if (/[\p{L}\p{N}]/u.test(t[i])) { s += t[i].toLowerCase()[0]; at.push(i); } return { s, at }; };
 /** The part of your words he quoted, the way you wrote it. Not in there: nothing, whoever wrote it. */
 const yours = (quote, said) => { const q = bones(quote).s; if (q.length < 3) return ''; for (const t of said) { const b = bones(t), i = b.s.indexOf(q); if (i >= 0) { let e = b.at[i + q.length - 1] + 1; while (/[.!?)"”]/.test(t[e] || '')) e++; return t.slice(b.at[i], e); } } return ''; };
+/** He may say it a bit differently, and then your whole message is kept. When most of his words are not in it, they came from somewhere else. */
+const near = (quote, t) => { const w = quote.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [], has = new Set(t.toLowerCase().match(/[\p{L}\p{N}]+/gu)); return w.filter(x => has.has(x)).length * 2 >= w.length; };
 /** Learned in the chat. said: what you wrote, the newest first. Gives back the skill, 'long', 'full' or nothing. */
 const learn = (name, quote, said) => {
-  name = cutName(name); if (!name || !said[0]) return null; const how = yours(quote || '', said) || said[0].trim(), was = skillOf(name); if (!how) return null; if (how.length > HOW) return 'long';
+  name = cutName(name); if (!name || !said[0]) return null; const how = yours(quote || '', said) || (near(quote || '', said[0]) ? said[0].trim() : ''), was = skillOf(name); if (!how) return null; if (how.length > HOW) return 'long';
   if (was) { if (bones(was.how).s.includes(bones(how).s)) return null; if (was.how.length + how.length >= HOW) return 'full'; was.how += '\n' + how; was.at = Date.now(); return was; }
   if (know.skills.length >= SKILLS) return 'full'; const s = { id: Math.random().toString(36).slice(2, 10), name, how, at: Date.now() }; know.skills.push(s); return s;
 }, cutName = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 40);
@@ -16,9 +18,9 @@ const learn = (name, quote, said) => {
 const FIRST = [['My emails', 'Short. No hello.\nSign with my first name.'], ['Recipes', 'One pan. For two.\nTell me the time first.'], ['Explaining things', 'Like I am ten.\nStart with an example.']];
 const skillRows = () => {
   const L = know.skills.slice().sort((a, b) => b.at - a.at), box = $('#skills'); $('#skillsay').textContent = L.length ? T('All your Rocks know them.') : T('Show him once how you like it.'); box.classList.toggle('none', !L.length);
-  box.replaceChildren(...(L.length ? L : FIRST).map((s, i) => { const b = document.createElement('button'), n = document.createElement('b'); b.type = 'button'; b.style.setProperty('--i', i);
+  box.replaceChildren(...(L.length ? L : FIRST).map(s => { const b = document.createElement('button'), n = document.createElement('b'); b.type = 'button';
     if (!L.length) { n.textContent = T(s[0]); b.append(n); b.onclick = () => setSkill(null, b, T(s[0]), T(s[1])); return b; }
-    const h = document.createElement('small'); n.textContent = s.name; h.textContent = s.how.replace(/\s*\n\s*/g, ' '); b.append(n, h); b.classList.toggle('new', s.id === skill.fresh); b.onclick = () => setSkill(s, b); return b; }));
+    const h = document.createElement('small'); n.textContent = s.name; h.textContent = s.how.replace(/\s*\n\s*/g, ' '); b.append(n, h); if (s.id === skill.fresh && !still) n.animate([{ color: getComputedStyle(app).getPropertyValue('--his-ink') }, { color: getComputedStyle(app).getPropertyValue('--his-ink'), offset: .3 }, { color: '#fff' }], { duration: 1900, easing: 'ease-out' }); b.onclick = () => setSkill(s, b); return b; }));
 };
 /** Where everything has to be. tick moves it there with the same spring that moves him. */
 const skillFit = (now) => {
@@ -44,11 +46,11 @@ const swallow = (box, done, small) => {      // small: in the chat, where he sit
 const keepSkill = () => {
   const name = cutName($('#skillname').value), how = $('#skillhow').value.trim().slice(0, HOW); if (!name || !how) return; const L = know.skills, was = L.find(s => s.id === skill.id) || skillOf(name), changed = !was || was.how !== how || was.name !== name;
   if (was) Object.assign(was, { name, how }, changed && { at: Date.now() }); else { if (L.length >= SKILLS) return; L.push({ id: Math.random().toString(36).slice(2, 10), name, how, at: Date.now() }); }
-  if (!changed) return unsetSkill(); skill.fresh = was?.id || L.at(-1).id; const r = hero.r; swallow($('#skillhow'), () => { hero.vR += 130; if (r === hero.r) r.actor.play('done'); }); if (skill.ball) { $('#skill').classList.add('gulp'); after(.3, () => $('#skill').classList.remove('gulp')); } unsetSkill(); hooks.saved?.();
+  if (!changed) return unsetSkill(); skill.fresh = was?.id || L.at(-1).id; const r = hero.r; swallow($('#skillhow'), () => { hero.vR += 130; if (r === hero.r) r.actor.play('done'); }); if (skill.ball) { $('#skill').classList.add('gulp'); after(.3, () => $('#skill').classList.remove('gulp')); } unsetSkill(); skill.fresh = ''; hooks.saved?.();
 };
-const toSkill = id => { $('#text').blur(); skill.fresh = ''; go('skill'); skill.lh = 0; skillMode(false); skillRows(); const s = know.skills.find(s => s.id === id); if (s) setSkill(s); $('#skills').classList.add('first'); after(.9, () => $('#skills').classList.remove('first')); skillFit(true); seat(); if (!s) hero.r.feel(know.skills.length ? 'happy' : 'curious'); };
+const toSkill = id => { $('#text').blur(); skill.fresh = ''; go('skill'); skill.lh = 0; skillMode(false); skillRows(); const s = know.skills.find(s => s.id === id); if (s) setSkill(s); skillFit(true); seat(); if (!s) hero.r.feel(know.skills.length ? 'happy' : 'curious'); };
 $('#toskill').onclick = () => toSkill(); $('#unskill').onclick = () => { if (skill.on) return unsetSkill(); fill(); go('page'); };
-$('#skill form').onsubmit = e => { e.preventDefault(); if (!skill.on) return setSkill(); if (document.activeElement === $('#skillname') && !$('#skillhow').value.trim()) return $('#skillhow').focus(); keepSkill(); };
+$('#skill form').onsubmit = e => { e.preventDefault(); if (!skill.on) return setSkill(); keepSkill(); }; $('#skillname').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#skillhow').focus(); } };
 $('#skilldrop').onclick = e => { if (e.target.textContent !== T('Really?')) { e.target.textContent = T('Really?'); return; } know.skills = know.skills.filter(s => s.id !== skill.id); unsetSkill(); hero.r.feel('hmm'); hooks.saved?.(); };
 // he reads along: his eyes follow the line you are on
 { const reads = e => { skillText(); const r = hero.r, i = e.target, t = i.value.slice(0, i.selectionStart ?? 1e6), n = i.id === 'skillname', line = t.split('\n'), c = n ? .5 + t.length / 44 : (line.at(-1).length % 36) / 36; r.look = [clamp((c - .5) * 1.1, -.5, .5), clamp(.34 + line.length * .03, 0, .5)]; drop(r.lk); r.lk = after(1.1, () => r.look = null); };
