@@ -74,7 +74,15 @@ fn stage(app: &AppHandle) -> Result<(), String> {
     }
     // GTK never makes a fixed window smaller than 200 by 200, so on Linux it may change its size.
     if app.get_webview_window("isle").is_none() { WebviewWindowBuilder::new(app, "isle", WebviewUrl::App("ghost.html#isle".into())).title("Rocks isle").inner_size(200., 64.).transparent(true).decorations(false).shadow(false).resizable(cfg!(target_os = "linux")).always_on_top(true).skip_taskbar(true).focused(false).focusable(false).content_protected(true).visible(false).build().map_err(bad)?; }
+    #[cfg(target_os = "linux")] free(app)?;
     Ok(())
+}
+
+/// Window managers put a frame of their own around every window, and some forget that clicks fall through it. So these two stand outside of all that.
+#[cfg(target_os = "linux")]
+fn free(app: &AppHandle) -> Result<(), String> {
+    let (a, (say, hear)) = (app.clone(), std::sync::mpsc::channel()); let _ = app.run_on_main_thread(move || { use gtk::prelude::*; for n in ["ghost", "isle"] { if let Some(w) = a.get_webview_window(n).and_then(|w| w.gtk_window().ok()) { if !w.is_visible() { w.realize(); if let Some(g) = w.window() { g.set_override_redirect(true) } } } } let _ = say.send(()); });
+    hear.recv_timeout(Duration::from_secs(3)).map_err(|_| "I could not draw on your screen.".into())
 }
 
 /// One job on this computer. `look` is how he looks, `lines` is what the isle says, in your language.

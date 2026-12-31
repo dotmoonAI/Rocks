@@ -2852,6 +2852,7 @@ dependencies = [
 name = "rocks"
 version = "0.1.0"
 dependencies = [
+ "gtk",
  "rocks-desk",
  "rocks-engine",
  "serde_json",

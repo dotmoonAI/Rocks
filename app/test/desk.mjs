@@ -12,7 +12,7 @@ const win = t => { try { const id = execFileSync('xdotool', ['search', '--onlyvi
 const number = (t, what) => +t.match(new RegExp(`\\[(\\d+)\\] [^\\n]*"${what}"`))?.[1], front = t => { const w = win(t); execFileSync('xdotool', ['windowactivate', '--sync', w.id]); }, saw = () => asked.filter(a => a.saw).map(a => a.saw), told = () => asked.filter(a => a.told).map(a => a.told);
 /** Writes to him in the app, the way you would. */
 const say = async t => { front('Rocks'); await wait(.4); const w = win('Rocks'); await you.click(w.x + w.w / 2, w.y + w.h - 72, .25); await wait(.3); await you.type(t); await wait(.3); shot('say'); await you.key('Enter'); };
-const press = async right => { const w = win('Rocks isle'); if (process.env.PEEK) { await you.click(w.x + w.w * right, w.y + w.h - 38, .5); console.log(w, execFileSync('xdotool', ['getmouselocation', '--shell']).toString(), execFileSync('sh', ['-c', 'xwininfo -root -tree | grep -i rocks; xprop -root _NET_CLIENT_LIST_STACKING']).toString()); } await you.click(w.x + w.w * right, w.y + w.h - 38, .5); };
+const press = async right => { const w = win('Rocks isle'); await you.click(w.x + w.w * right, w.y + w.h - 38, .5); };
 const job = moves => { let i = 0; script.next = t => { const m = moves[Math.min(i++, moves.length - 1)]; return typeof m === 'function' ? m(t) : m; }; };
 let code = 1; try {
   await until(() => win('Rocks'), 'the app opens', 30); await wait(3); shot('desk-1-home'); const w = win('Rocks'); await you.click(w.x + w.w / 2, w.y + 92, .3); await wait(1.5);
@@ -23,7 +23,7 @@ let code = 1; try {
     await wait(1); const r = win('Rocks'); front('Post'); front('Rocks'); await you.click(r.x + 150, r.y + r.h - 238, .3); await until(() => saw().length, 'turned on, and he starts', 15); is(kept('desk.json').on === true, 'it is remembered'); await wait(1.4); shot('desk-3-works');
     is(saw()[0]?.includes('In front: mail.py, window "Post"') && /field "Password", filled in, belongs to the person/.test(saw()[0]) && !/hunter2|4111/.test(JSON.stringify(asked)), 'he reads the window, and never what is yours');
     await until(() => post.some(l => l.includes('Seven?')), 'he writes in the mail'); shot('desk-4-writes'); await until(() => win('Rocks isle')?.h > 100, 'and comes back to ask before he sends'); await wait(2); shot('desk-5-asks'); is(!post.includes('pressed Send'), 'nothing went out yet');
-    await press(.75); await until(() => post.includes('pressed Send'), 'your yes, and it goes out'); await wait(.4); shot('desk-6-done'); await until(() => /Thursday at seven/.test(chat().at(-1)?.[1]), 'he tells you how it went', 15); is(post.filter(l => l === 'pressed Send').length === 1, 'sent once');
+    await press(.75); if (process.env.PEEK) for (let i = 0; i < 8; i++) { shot('p' + i); console.log(i, execFileSync('xdotool', ['getmouselocation', 'getactivewindow', 'getwindowname']).toString().trim()); await wait(.35); } await until(() => post.includes('pressed Send'), 'your yes, and it goes out'); await wait(.4); shot('desk-6-done'); await until(() => /Thursday at seven/.test(chat().at(-1)?.[1]), 'he tells you how it went', 15); is(post.filter(l => l === 'pressed Send').length === 1, 'sent once');
     { const f = asked.filter(a => a.frame).map(a => Buffer.from(a.frame, 'base64')); is(f.length && f.every(b => b[0] === 255 && b[1] === 216), `he had ${f.length} pictures`); fs.writeFileSync(dir + 'desk-his-eyes.jpg', f[0] || ''); }
   }
   code = bad.length ? 1 : 0;

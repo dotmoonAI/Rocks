@@ -28,6 +28,9 @@ rocks-desk = { path = "desk" }
 tauri-plugin-global-shortcut = "2"
 tokio = { version = "1", features = ["sync", "time"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+
 [profile.dev.package]
 rocks-desk = { opt-level = 3 }
 jpeg-encoder = { opt-level = 3 }
