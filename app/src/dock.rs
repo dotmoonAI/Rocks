@@ -16,7 +16,7 @@ fn tell(app: &AppHandle) { let crew = app.state::<Dock>().crew.lock().unwrap().c
 pub fn toggle(app: &AppHandle) {
     match app.get_webview_window("dock") {
         Some(w) => { let there = w.is_visible().unwrap_or(false); let _ = app.emit_to("dock", "dock", json!({ "show": !there })); if !there { tell(app); let _ = w.show(); let _ = w.set_focus(); } }
-        None => { let _ = WebviewWindowBuilder::new(app, "dock", WebviewUrl::App("dock.html".into())).title("Rocks dock").inner_size(84., 84.).transparent(true).decorations(false).shadow(false).resizable(false).always_on_top(true).skip_taskbar(true).visible(false).build(); }
+        None => { let _ = WebviewWindowBuilder::new(app, "dock", WebviewUrl::App("dock.html".into())).title("Rocks dock").inner_size(84., 84.).transparent(true).decorations(false).shadow(false).resizable(cfg!(target_os = "linux")).always_on_top(true).skip_taskbar(true).visible(false).build(); }
     }
 }
 /// The page has loaded and wants to know who is there.

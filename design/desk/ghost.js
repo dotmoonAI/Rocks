@@ -29,7 +29,7 @@ function drawGhost(c, p, col, form, x, y, R, tip, reach = 0) {
   const fill = q => { c.beginPath(); q.forEach(v => c.lineTo(v[0], v[1])); c.closePath(); c.fill(); };
   body.forEach(fill);
   if (tip && reach > .02 && show > .5) {                                                    // he leans: his body runs out into one soft tip
-    const d = Math.hypot(tip[0], tip[1]) || 1, far = lerp(.8, d - .1, clamp(reach, 0, 1.2)), ux = tip[0] / d, uy = tip[1] / d, dot = Array.from({ length: 24 }, (_, i) => [ux * far + .1 * Math.cos(i / 24 * TAU), uy * far + .1 * Math.sin(i / 24 * TAU)]);
+    const d = Math.hypot(tip[0], tip[1]) || 1, far = lerp(.8, Math.min(d - .1, 2.3), clamp(reach, 0, 1.2)), ux = tip[0] / d, uy = tip[1] / d, dot = Array.from({ length: 24 }, (_, i) => [ux * far + .1 * Math.cos(i / 24 * TAU), uy * far + .1 * Math.sin(i / 24 * TAU)]);
     fill(form === 'Clover' ? hull([...Array.from({ length: 48 }, (_, i) => [.78 * Math.cos(i / 48 * TAU), .78 * Math.sin(i / 48 * TAU)]), ...dot]) : hull([...body[0], ...dot]));
   }
   if (show > .02) {

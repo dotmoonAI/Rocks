@@ -70,9 +70,10 @@ fn felt(app: &AppHandle, work: &Work, you: You) {
 fn stage(app: &AppHandle) -> Result<(), String> {
     let bad = |_| "I could not draw on your screen.".to_string(); let m = app.primary_monitor().map_err(bad)?.ok_or("I found no screen.")?; let k = m.scale_factor(); let (at, size) = (m.position().to_logical::<f64>(k), m.size().to_logical::<f64>(k));
     if app.get_webview_window("ghost").is_none() {
-        let w = WebviewWindowBuilder::new(app, "ghost", WebviewUrl::App("ghost.html".into())).title(GHOST).position(at.x, at.y).inner_size(size.width, size.height).transparent(true).decorations(false).shadow(false).resizable(false).always_on_top(true).skip_taskbar(true).focused(false).focusable(false).content_protected(true).visible(false).build().map_err(bad)?; w.set_ignore_cursor_events(true).map_err(bad)?;
+        WebviewWindowBuilder::new(app, "ghost", WebviewUrl::App("ghost.html".into())).title(GHOST).position(at.x, at.y).inner_size(size.width, size.height).transparent(true).decorations(false).shadow(false).resizable(false).always_on_top(true).skip_taskbar(true).focused(false).focusable(false).content_protected(true).visible(false).build().map_err(bad)?;
     }
-    if app.get_webview_window("isle").is_none() { WebviewWindowBuilder::new(app, "isle", WebviewUrl::App("ghost.html#isle".into())).title("Rocks isle").inner_size(200., 64.).transparent(true).decorations(false).shadow(false).resizable(false).always_on_top(true).skip_taskbar(true).focused(false).focusable(false).content_protected(true).visible(false).build().map_err(bad)?; }
+    // GTK never makes a fixed window smaller than 200 by 200, so on Linux it may change its size.
+    if app.get_webview_window("isle").is_none() { WebviewWindowBuilder::new(app, "isle", WebviewUrl::App("ghost.html#isle".into())).title("Rocks isle").inner_size(200., 64.).transparent(true).decorations(false).shadow(false).resizable(cfg!(target_os = "linux")).always_on_top(true).skip_taskbar(true).focused(false).focusable(false).content_protected(true).visible(false).build().map_err(bad)?; }
     Ok(())
 }
 
@@ -91,7 +92,8 @@ async fn go(app: &AppHandle, engine: Arc<Engine>, work: Arc<Work>, wish: Value, 
     let desk = Arc::new(Desk::open(work.hold.clone())?);
     // Without this he could not notice you, and then he does not start.
     { let a = app.clone(); work.watching.get_or_init(|| Desk::watch(move |y| felt(&a, &a.state::<Arc<Work>>(), y))).clone().map_err(|_| "I cannot tell your mouse from his here, so he stays off it.")?; }
-    stage(app)?; if let Some(m) = app.get_webview_window("main") { let _ = m.minimize(); } if let Some(g) = app.get_webview_window("ghost") { let _ = g.show(); }
+    stage(app)?; if let Some(m) = app.get_webview_window("main") { let _ = m.minimize(); } // On Linux a window has to be there before clicks can fall through it.
+    if let Some(g) = app.get_webview_window("ghost") { g.show().and_then(|_| g.set_ignore_cursor_events(true)).map_err(|_| "I could not draw on your screen.")?; }
     let at = Arc::new(Mutex::new(Seen::default())); let hands = Arc::new(Hands { app: app.clone(), desk, work: work.clone(), at, may: Default::default(), typed: Default::default(), copied: Default::default(), tell, sites: Default::default() });
     // The page needs a moment the first time.
     for _ in 0..40 { show(app, json!({ "start": { "job": job.chars().take(200).collect::<String>(), "look": look, "lines": lines, "edge": kept(app)["edge"], "size": hands.desk.size() } })); if work.isle.lock().unwrap().is_some() { break } tokio::time::sleep(Duration::from_millis(100)).await }
