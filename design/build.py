@@ -15,6 +15,6 @@ for out in (here / 'out', root / 'app' / 'ui'): out.mkdir(exist_ok=True); (out /
 desk = here / 'desk'; part = lambda n: (desk / n).read_text()   # the windows on top of a computer screen
 for name, stage in (('ghost.html', 'stage.js'), ('dock.html', 'dock.js')):
     small = (desk / 'ghost.html').read_text()
-    for mark, text in {'FACES': faces, 'ENGINE': engine, 'GHOST': part('ghost.js'), 'ISLE': part('isle.js') if name == 'ghost.html' else '', 'STAGE': part(stage)}.items(): small = small.replace(f'/*{mark}*/', text)
+    for mark, text in {'FACES': faces + (part('dock.css') if name == 'dock.html' else ''), 'ENGINE': engine, 'GHOST': part('ghost.js'), 'ISLE': part('isle.js') if name == 'ghost.html' else '', 'STAGE': part(stage)}.items(): small = small.replace(f'/*{mark}*/', text)
     for out in (here / 'out', root / 'app' / 'ui'): (out / name).write_text(small)
 print(len(page) // 1024, 'KB')

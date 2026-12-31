@@ -12,7 +12,7 @@ const onDesk = () => {
 };
 /** What the dock shows. Only sent when something is different. */
 let sent4 = ''; const crew4 = () => {
-  const L = rocks.filter(r => !r.team).slice(0, 9).map(r => ({ id: r.id, ...deskLook(r), busy: !!r.busy, away: desk.by?.q === r, need: r.chat.at(-1)?.[0] === 'ask' && !r.chat.at(-1)[3], fresh: !!r.fresh, last: r.last, lines: r.chat.filter(m => m[1] && ['mine', 'his', 'ask'].includes(m[0])).slice(-5).map(m => [m[0] === 'mine' ? 0 : 1, String(m[1]).slice(0, 400)]), feels: r.actor.name })), s = JSON.stringify(L);
+  const L = rocks.filter(r => !r.team).slice(0, 9).map(r => ({ id: r.id, ...deskLook(r), busy: !!r.busy, word: T('Working'), away: desk.by?.q === r, need: r.chat.at(-1)?.[0] === 'ask' && !r.chat.at(-1)[3], fresh: !!r.fresh, last: r.last, lines: r.chat.filter(m => m[1] && ['mine', 'his', 'ask'].includes(m[0])).slice(-5).map(m => [m[0] === 'mine' ? 0 : 1, String(m[1]).slice(0, 400)]), feels: r.actor.name })), s = JSON.stringify(L);
   if (s !== sent4) { sent4 = s; tell4('dock_crew', { crew: L }).catch(() => {}); }
 };
 /** One job on this computer. The engine does the moves and asks you in the isle. It also says so here. */

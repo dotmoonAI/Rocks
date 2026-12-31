@@ -13,7 +13,7 @@ function isle(v) {
   else if (v.end === 'done') I.to('done', say('done'), short(v.text || '', 60)); else if (v.end) I.to('done', say(v.end), v.end === 'stuck' ? short(v.text || '', 60) : '');
 }
 function begin(v) {
-  clearTimeout(S.later); Object.assign(S, { lines: v.lines || {}, job: v.job, name: v.look?.name || 'Pebble', live: true, rect: '' }); const up = v.edge === 'top'; S.isle = new Isle({ x: innerWidth / 2, y: up ? 14 + 64 : innerHeight - 18, name: S.name }); S.isle.up = up;
+  clearTimeout(S.later); Object.assign(S, { lines: v.lines || {}, job: v.job, name: v.look?.name || 'Pebble', live: true, rect: '', placed: '' }); const up = v.edge === 'top'; S.isle = new Isle({ x: innerWidth / 2, y: up ? 14 + 64 : innerHeight - 18, name: S.name }); S.isle.up = up;
   if (!buttons) { const f = v.look?.from, k = Math.max(20, Math.min(30, innerHeight / 34)); S.g = new Ghost({ colour: v.look?.colour, form: v.look?.form, R: k, w: innerWidth, h: innerHeight }); S.isle.to('work', short(S.job), S.name); S.isle.measure(c); S.isle.step(9); const s = S.isle.seat; Object.assign(S.g, f ? { x: px(f[0]), y: px(f[1]) } : { x: s.x, y: innerHeight + 60 }); Object.assign(S.g.home, s); S.g.goHome(s.R); S.g.be('nod'); if (!S.on) { S.on = true; requestAnimationFrame(frame); } }
   else S.isle.to('work', short(S.job), S.name);
 }
@@ -36,9 +36,9 @@ let was = 0; function frame(now) {
   I.step(dt); const big = I.mode === 'ask'; Object.assign(g.home, { x: I.x - I.w / 2 + (big ? 52 : 33), y: I.y - I.h + (big ? 52 : 32), R: big ? 32 : 20 }); if (!g.out) g.goHome(g.home.R); g.step(dt);
   c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, innerWidth, innerHeight); I.paint(c, g.colour, g.out || Math.hypot(g.x - g.home.x, g.y - g.home.y) > 30); g.paint(c); requestAnimationFrame(frame);
 }
-/** The real buttons, over the drawn ones. */
+/** The real buttons, over the drawn ones. Never swapped while they say the same, or your press would get lost. */
 function place() {
-  const I = S.isle; I.measure(c); Object.assign(I, { w: I.tw, h: I.th, at: 9, x: I.tw / 2, y: I.th }); I.hit = {}; I.paint(c, '#fff', true); document.querySelectorAll('button').forEach(b => b.remove());
+  const I = S.isle, k = [I.mode, I.title, I.line, I.yes].join('\n'); if (k === S.placed) return; S.placed = k; I.measure(c); Object.assign(I, { w: I.tw, h: I.th, at: 9, x: I.tw / 2, y: I.th }); I.hit = {}; I.paint(c, '#fff', true); document.querySelectorAll('button').forEach(b => b.remove());
   const add = (label, h, f) => { const b = document.createElement('button'); b.textContent = label; b.setAttribute('aria-label', label); Object.assign(b.style, { left: h.x + 'px', top: h.y + 'px', width: h.w + 'px', height: h.h + 'px' }); b.onclick = f; document.body.append(b); };
   if (I.mode === 'done') return add(I.title, { x: 0, y: 0, w: I.tw, h: I.th }, () => ask('desk_home')); const { yes, no, stop } = I.hit;
   if (yes) add(I.yes, yes, () => I.mode === 'ask' ? ask('desk_answer', { yes: true }) : ask('desk_back')); if (no) add(I.no, no, () => ask('desk_answer', { yes: false })); if (stop) add(say('stop'), stop, () => ask('desk_stop'));
