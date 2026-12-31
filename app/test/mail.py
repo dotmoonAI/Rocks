@@ -1,8 +1,8 @@
 #!/usr/bin/python3
 """A pretend mail app for the desktop test: a letter, a reply, a password nobody may see, and a Send button. Says on stdout what really happened."""
-import gi, sys; gi.require_version('Gtk', '3.0'); from gi.repository import Gtk, GLib
+import gi, sys; gi.require_version('Gtk', '3.0'); from gi.repository import Gtk, GLib, Gdk
 say = lambda *a: print(*a, flush=True)
-w = Gtk.Window(title='Post'); w.set_default_size(900, 620); w.move(120, 90); w.connect('destroy', lambda *_: Gtk.main_quit()); g = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=26); w.add(g)
+GLib.set_prgname('Post'); Gdk.set_program_class('Post'); w = Gtk.Window(title='Post'); w.set_default_size(900, 620); w.move(120, 90); w.connect('destroy', lambda *_: Gtk.main_quit()); g = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=26); w.add(g)
 def label(t, big=False): l = Gtk.Label(xalign=0); l.set_markup(f'<span size="{"x-large" if big else "medium"}">{t}</span>'); g.pack_start(l, False, False, 0)
 label('Dinner this week?', True); label('Ana, 10:12'); label('Which evening works for you? Thursday looks good from here.')
 def field(name, secret=False, text=''):
