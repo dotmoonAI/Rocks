@@ -28,14 +28,12 @@ jobs:
       - uses: actions/cache/save@v4
         if: steps.kept.outputs.cache-hit != 'true'
         with: { path: "~/.cargo/registry\napp/target", key: "win-${{ hashFiles('app/Cargo.lock') }}" }
-      - name: A bigger screen, the mail app, and who has the keys
+      - name: A bigger screen, and the mail app
         shell: powershell
         working-directory: app/test
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "$_" }
           & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /out:Post.exe mail.cs
-          $r = "free`nall`n" | powershell -NoProfile -ExecutionPolicy Bypass -File person.ps1
-          Write-Output "::notice title=Win+Ctrl+Space is free::$($r -join ' / ')"
       - run: node test/desk.mjs first
         working-directory: app
         if: '!cancelled()'

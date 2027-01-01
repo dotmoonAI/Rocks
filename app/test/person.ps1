@@ -27,7 +27,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     'all' { $say = [You]::All() }
     'front' { $w = [You]::Find($a[1]); [void][You]::ShowWindow($w, 9); [void][You]::SetForegroundWindow($w) }
     'small' { [void][You]::ShowWindow([You]::Find($a[1]), 6) }
-    'free' { $r = [You]::RegisterHotKey([IntPtr]::Zero, 7, 0x000A, 0x20); $say = "$r $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"; if ($r) { [void][You]::UnregisterHotKey([IntPtr]::Zero, 7) } }
+    'free' { $r = [You]::RegisterHotKey([IntPtr]::Zero, 7, [uint32]$a[1], [uint32]$a[2]); $e = [Runtime.InteropServices.Marshal]::GetLastWin32Error(); $say = if ($r) { 'free' } else { "taken ($e)" }; if ($r) { [void][You]::UnregisterHotKey([IntPtr]::Zero, 7) } }
+    'small-shot' { $b = New-Object System.Drawing.Bitmap $all.Width, $all.Height; $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $t = New-Object System.Drawing.Bitmap $b, 800, 450; $m = New-Object IO.MemoryStream; $t.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg); $say = [Convert]::ToBase64String($m.ToArray()); $g.Dispose(); $b.Dispose(); $t.Dispose() }
     'shot' { $b = New-Object System.Drawing.Bitmap $all.Width, $all.Height; $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save($a[1]); $g.Dispose(); $b.Dispose() }
   } } catch { $say = "wrong $_" -replace "\s+", ' ' }
   [Console]::Out.WriteLine($say); [Console]::Out.Flush()
