@@ -64,14 +64,14 @@ fn aside(app: &AppHandle) { let a = app.clone(); std::thread::spawn(move || togg
 /// Asks for the keys. Windows keeps Win+Ctrl+Space for itself, and that is the one we take anyway.
 fn claim(app: &AppHandle, keys: &str) -> bool {
     let Ok(k) = keys.parse::<Shortcut>() else { return false }; if app.global_shortcut().on_shortcut(k, |app, _, e| if e.state() == ShortcutState::Pressed { aside(app) }).is_ok() { return true }
-    #[cfg(windows)] if KEYS.parse::<Shortcut>() == Ok(k) { let a = app.clone(); return rocks_desk::Desk::taker(move || toggle(&a)) && rocks_desk::Desk::take(true) }
+    #[cfg(windows)] if KEYS.parse::<Shortcut>().ok() == Some(k) { let a = app.clone(); return rocks_desk::Desk::taker(move || toggle(&a)) && rocks_desk::Desk::take(true) }
     false
 }
 /// The keys that call it. When another app already has them, it says so and the old ones stay.
 #[tauri::command]
 pub fn dock_keys(app: AppHandle, keys: String) -> Result<(), String> {
     let new: Shortcut = keys.parse().map_err(|_| "Those keys do not work together.")?; let old: Option<Shortcut> = kept(&app)["keys"].as_str().unwrap_or(KEYS).parse().ok(); if old == Some(new) { return Ok(()) }
-    if !claim(&app, &keys) { return Err("Another app already uses those keys.".into()) } if let Some(o) = old { let _ = app.global_shortcut().unregister(o); #[cfg(windows)] if KEYS.parse::<Shortcut>() == Ok(o) { rocks_desk::Desk::take(false); } } keep(&app, "keys", json!(keys))
+    if !claim(&app, &keys) { return Err("Another app already uses those keys.".into()) } if let Some(o) = old { let _ = app.global_shortcut().unregister(o); #[cfg(windows)] if KEYS.parse::<Shortcut>().ok() == Some(o) { rocks_desk::Desk::take(false); } } keep(&app, "keys", json!(keys))
 }
 /// At the start. False when somebody else has the keys, and then settings shows it.
 pub fn wake(app: &AppHandle) -> bool { let keys = kept(app)["keys"].as_str().unwrap_or(KEYS).to_string(); claim(app, &keys) }
