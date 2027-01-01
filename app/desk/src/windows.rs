@@ -134,7 +134,25 @@ impl Desk {
         std::thread::spawn(move || unsafe { let me = GetModuleHandleW(None).map(|m| HINSTANCE(m.0)).ok(); let a = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse), me, 0); let b = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keys), me, 0); let ok = a.is_ok() && b.is_ok(); let _ = say.send(ok); if !ok { return } let mut m = MSG::default(); while GetMessageW(&mut m, None, 0, 0).as_bool() { let _ = TranslateMessage(&m); DispatchMessageW(&m); } });
         if hear.recv_timeout(Duration::from_secs(3)) == Ok(true) { Ok(()) } else { Err(NOPE.into()) }
     }
+    /// Win+Ctrl+Space belongs to Windows (the last keyboard you used), and no app may ask for it. This sees the keys first and keeps that one
+    /// press for itself. Every other key goes on untouched, and nobody hears about it. Off again with `take(false)`.
+    pub fn take(on: bool) -> bool { WANTED.store(on, SeqCst); WANTED.load(SeqCst) == on }
+    pub fn taker(pressed: impl Fn() + Send + Sync + 'static) -> bool {
+        static CALL: OnceLock<std::sync::mpsc::Sender<()>> = OnceLock::new(); static HELD: AtomicBool = AtomicBool::new(false); let (call, called) = std::sync::mpsc::channel(); if CALL.set(call).is_err() { return true }
+        unsafe extern "system" fn keys(n: i32, w: WPARAM, l: LPARAM) -> LRESULT { unsafe {
+            if n >= 0 { let k = &*(l.0 as *const KBDLLHOOKSTRUCT); if k.vkCode == VK_SPACE.0 as u32 && k.dwExtraInfo != HIS {
+                let down = |v: VIRTUAL_KEY| GetAsyncKeyState(v.0 as i32) < 0; let up = matches!(w.0 as u32, WM_KEYUP | WM_SYSKEYUP);
+                if up && HELD.swap(false, SeqCst) { return LRESULT(1) }
+                if !up && (HELD.load(SeqCst) || WANTED.load(SeqCst) && down(VK_CONTROL) && (down(VK_LWIN) || down(VK_RWIN)) && !down(VK_MENU) && !down(VK_SHIFT)) { if !HELD.swap(true, SeqCst) { if let Some(c) = CALL.get() { let _ = c.send(()); } } return LRESULT(1) }
+            } } CallNextHookEx(None, n, w, l) } }
+        let (say, hear) = std::sync::mpsc::channel();
+        std::thread::spawn(move || unsafe { let me = GetModuleHandleW(None).map(|m| HINSTANCE(m.0)).ok(); let ok = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keys), me, 0).is_ok(); let _ = say.send(ok); if !ok { return } let mut m = MSG::default(); while GetMessageW(&mut m, None, 0, 0).as_bool() { let _ = TranslateMessage(&m); DispatchMessageW(&m); } });
+        // Windows would open Start when the Win key comes up with nothing after it, so a key that does nothing goes in between.
+        std::thread::spawn(move || while called.recv().is_ok() { unsafe { for up in [KEYBD_EVENT_FLAGS(0), KEYEVENTF_KEYUP] { SendInput(&[INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(0xE8), wScan: 0, dwFlags: up, time: 0, dwExtraInfo: HIS } } }], size_of::<INPUT>() as i32); } } pressed() });
+        hear.recv_timeout(Duration::from_secs(3)) == Ok(true)
+    }
 }
+static WANTED: AtomicBool = AtomicBool::new(false);
 
 /// The words in an answer, if there are any.
 fn words(mut v: VARIANT) -> String { unsafe { let a = &v.Anonymous.Anonymous; let s = if a.vt == VT_BSTR { a.Anonymous.bstrVal.to_string() } else { String::new() }; let _ = VariantClear(&mut v); s } }
