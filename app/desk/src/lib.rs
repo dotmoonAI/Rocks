@@ -42,6 +42,8 @@ pub enum Button { Left, Right }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum You { Moved, Pressed(i32, i32), Typed, Stop }
 
+/// Whether an open window is the one he means: by its app, or by what it says on top.
+pub(crate) fn meant(f: &Front, want: &str) -> bool { let (app, title, want) = (f.app.to_lowercase(), f.title.to_lowercase(), want.trim().to_lowercase()); let want = want.trim_end_matches(".exe"); !want.is_empty() && f.title != GHOST && (app.trim_end_matches(".exe") == want || title == want || (want.len() > 3 && title.split([' ', '-', '/', '\\', '.']).any(|w| w == want)) || (want.len() > 5 && title.contains(want))) }
 /// The window he is drawn in. It lies over everything and nothing can be under it.
 pub const GHOST: &str = "Rocks ghost";
 /// Why a move ended early.

@@ -9,6 +9,8 @@ use tokio::sync::{oneshot, Notify};
 
 const ID: &str = "desk";
 const NO: &str = "The person said no. Do it without that, or call done and say what is left.";
+/// After your yes. Some apps show nothing when a mail goes out, and then he would press again.
+const ONCE: &str = "The person said yes, and it was pressed once. Pressing it again would do it a second time, so only do that when the screen clearly shows that it failed.";
 const BUSY: &str = "Another Rock is on your computer right now.";
 
 #[derive(Default)]
@@ -111,7 +113,7 @@ async fn go(app: &AppHandle, engine: Arc<Engine>, work: Arc<Work>, wish: Value, 
     { let a = app.clone(); work.watching.get_or_init(|| Desk::watch(move |y| felt(&a, &a.state::<Arc<Work>>(), y))).clone().map_err(|_| "I cannot tell your mouse from his here, so he stays off it.")?; }
     stage(app)?; if let Some(s) = crate::dock::seat(app, look["id"].as_str().unwrap_or_default()) { look["from"] = json!(s) } if let Some(m) = app.get_webview_window("main") { let _ = m.minimize(); } // On Linux a window has to be there before clicks can fall through it.
     if let Some(g) = app.get_webview_window("ghost") { g.show().and_then(|_| g.set_ignore_cursor_events(true)).map_err(|_| "I could not draw on your screen.")?; }
-    let at = Arc::new(Mutex::new(Seen::default())); let hands = Arc::new(Hands { app: app.clone(), desk, work: work.clone(), at, may: Default::default(), typed: Default::default(), copied: Default::default(), tell, sites: Default::default() });
+    let at = Arc::new(Mutex::new(Seen::default())); let hands = Arc::new(Hands { app: app.clone(), desk, work: work.clone(), at, may: Default::default(), typed: Default::default(), copied: Default::default(), agreed: Default::default(), tell, sites: Default::default() });
     // The page needs a moment the first time.
     for _ in 0..40 { show(app, json!({ "start": { "job": job.chars().take(200).collect::<String>(), "look": look, "lines": lines, "edge": kept(app)["edge"], "size": hands.desk.size() } })); if work.isle.lock().unwrap().is_some() { break } tokio::time::sleep(Duration::from_millis(100)).await }
     let ours = hands.ours(); hands.with(move |d| d.aside(&ours)).await; tokio::time::sleep(Duration::from_millis(700)).await; *work.calm.lock().unwrap() = Some(Instant::now() + Duration::from_millis(400));
@@ -131,7 +133,7 @@ async fn go(app: &AppHandle, engine: Arc<Engine>, work: Arc<Work>, wish: Value, 
 /// The screen as he last heard about it. His numbers are only good for this one.
 #[derive(Default)]
 struct Seen { front: Front, things: Vec<Thing>, before: String }
-struct Hands { app: AppHandle, desk: Arc<Desk>, work: Arc<Work>, at: Arc<Mutex<Seen>>, may: Mutex<HashSet<(Why, String)>>, typed: Mutex<String>, copied: AtomicBool, tell: Channel<Value>, sites: Mutex<HashSet<String>> }
+struct Hands { app: AppHandle, desk: Arc<Desk>, work: Arc<Work>, at: Arc<Mutex<Seen>>, may: Mutex<HashSet<(Why, String)>>, typed: Mutex<String>, copied: AtomicBool, agreed: AtomicBool, tell: Channel<Value>, sites: Mutex<HashSet<String>> }
 
 impl Hands {
     /// The computer answers slowly now and then, so it never gets asked where everything else waits.
@@ -188,12 +190,12 @@ impl Hands {
     }
     fn around(all: &[Thing]) -> String { all.iter().filter(|t| !t.secret).map(|t| t.name.as_str()).collect::<Vec<_>>().join(" ") }
     /// Turns what the rules say into a yes or a reason. Nothing happens on the screen before this.
-    async fn may(&self, m: May, f: &Front) -> Result<(), String> { match m { May::Go => Ok(()), May::No(why) => Err(why.into()), May::Ask(why, about) => if self.ask(why, &about, f.app.trim_end_matches(".exe")).await { if self.work.stopped.load(SeqCst) { Err(String::new()) } else { Ok(()) } } else { Err(NO.into()) } } }
+    async fn may(&self, m: May, f: &Front) -> Result<(), String> { match m { May::Go => Ok(()), May::No(why) => Err(why.into()), May::Ask(why, about) => if self.ask(why, &about, f.app.trim_end_matches(".exe")).await { if self.work.stopped.load(SeqCst) { Err(String::new()) } else { self.agreed.store(!matches!(why, Why::Blind | Why::Place | Why::Open), SeqCst); Ok(()) } } else { Err(NO.into()) } } }
 
     /// One move, from his wish to how it went. Empty means it worked.
     async fn step(&self, hand: &str, a: &Value) -> String {
         self.waits().await; if self.work.touched.swap(false, SeqCst) { return "The person used the computer in between, so nothing was done. Look at how it is now and go on from there.".into() }
-        match self.act(hand, a).await { Ok(()) => String::new(), Err(e) if e == TAKEN || self.work.yours.load(SeqCst) => { self.waits().await; self.work.touched.store(false, SeqCst); "The person took over in the middle of that. Look at how it is now and go on from there.".into() } Err(e) => e }
+        self.agreed.store(false, SeqCst); match self.act(hand, a).await { Ok(()) if self.agreed.load(SeqCst) && hand != "write" => ONCE.into(), Ok(()) => String::new(), Err(e) if e == TAKEN || self.work.yours.load(SeqCst) => { self.waits().await; self.work.touched.store(false, SeqCst); "The person took over in the middle of that. Look at how it is now and go on from there.".into() } Err(e) => e }
     }
     async fn act(&self, hand: &str, a: &Value) -> Result<(), String> {
         let (w, h) = self.desk.size(); let s = |k: &str| a[k].as_str().unwrap_or_default().trim().to_string(); let spot = |x: &str, y: &str| -> Result<(i32, i32), String> { let v = |k: &str| a[k].as_f64().filter(|v| (0. ..=1000.).contains(v)).ok_or("A spot goes from 0 to 1000."); Ok(((v(x)? / 1000. * (w - 1) as f64) as i32, (v(y)? / 1000. * (h - 1) as f64) as i32)) };
@@ -203,6 +205,8 @@ impl Hands {
                 let what = s("what"); if what.starts_with("http") || (what.contains('.') && !what.contains(' ') && !what.ends_with(".exe") && !what.ends_with('.')) {
                     let url = if what.contains("://") { what } else { format!("https://{what}") }; if !rules::page(&url) { return Err("Only normal web pages that start with https.".into()) } let host = url[8..].split(['/', '?', '#']).next().unwrap_or_default().to_string(); self.doing("move", "open", &host, None, None); self.sites.lock().unwrap().insert(host);
                     self.with(move |d| d.visit(&url)).await?; self.pause(1500).await; return Ok(()) }
+                // What is open already comes first, by the name he was told.
+                let (name, mine) = (what.clone(), self.ours()); if let Some((w, f)) = self.with(move |d| d.opened(&name, &mine)).await { let called = f.app.trim_end_matches(".exe").to_string(); self.may(match rules::place(&f, &ours) { Place::Vault | Place::Ours => May::No(rules::NOT_HERE), _ => rules::open(&called, &f.app) }, &f).await?; self.doing("move", "open", &called, None, None); self.with(move |d| d.bring(w)).await?; self.pause(700).await; return Ok(()) }
                 let name = what.clone(); let it = self.with(move |d| d.find(&name)).await.ok_or("There is no app called that here. Look at what is open, or try another name.")?; self.may(rules::open(&it.name, &it.app), &Front { app: it.name.clone(), ..Default::default() }).await?; self.doing("move", "open", &it.name, None, None);
                 self.with(move |d| d.launch(&it)).await?; self.pause(1400).await; Ok(())
             }

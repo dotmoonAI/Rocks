@@ -146,6 +146,9 @@ impl Desk {
     }
     /// Brings it to the front when it is already open.
     fn forward(&self, w: u32) -> Result<(), String> { let e = xproto::ClientMessageEvent::new(32, w, self.atom("_NET_ACTIVE_WINDOW"), [2u32, 0, 0, 0, 0]); self.x.send_event(false, self.root, xproto::EventMask::SUBSTRUCTURE_REDIRECT | xproto::EventMask::SUBSTRUCTURE_NOTIFY, e).map_err(no)?; self.x.flush().map_err(no) }
+    /// A window that is already open, by the name he knows it by.
+    pub fn opened(&self, name: &str, ours: &[u32]) -> Option<(u32, Front)> { self.all().into_iter().rev().map(|w| (w, self.about(w))).find(|(_, f)| !ours.contains(&f.pid) && crate::meant(f, name)) }
+    pub fn bring(&self, w: u32) -> Result<(), String> { self.forward(w) }
     /// When one of our own windows is in front, the one you had before it comes back.
     pub fn aside(&self, ours: &[u32]) { if ours.contains(&self.front().pid) { if let Some(w) = self.all().into_iter().rev().find(|w| self.shown(*w) && !ours.contains(&self.about(*w).pid)) { let _ = self.forward(w); } } }
     pub fn launch(&self, a: &App) -> Result<(), String> {

@@ -117,6 +117,10 @@ impl Desk {
         loop { let mut one = [None]; if list.Next(&mut one, None).is_err() { break } let Some(i) = one[0].take() else { break }; let get = |how| i.GetDisplayName(how).ok().map(|p| { let s = p.to_string().unwrap_or_default(); CoTaskMemFree(Some(p.0 as *const c_void)); s }); let (Some(name), Some(id)) = (get(SIGDN_NORMALDISPLAY), get(SIGDN_PARENTRELATIVEPARSING)) else { continue }; all.push(App { app: id.rsplit('\\').next().unwrap_or_default().into(), name, id }) }
         let by = |f: &dyn Fn(&str, &str) -> bool| all.iter().filter(|a| !a.id.starts_with("http")).find(|a| f(&a.name.to_lowercase(), &a.app.to_lowercase())).cloned(); by(&|n, a| n == want || a.trim_end_matches(".exe") == want).or_else(|| by(&|n, _| n.starts_with(&want))).or_else(|| by(&|n, _| n.split_whitespace().any(|w| w == want) || (want.len() > 3 && n.contains(&want))))
     } }
+    /// A window that is already open, by the name he knows it by.
+    pub fn opened(&self, name: &str, ours: &[u32]) -> Option<(isize, Front)> { self.all().into_iter().map(|w| (w.0 as isize, self.about(w))).find(|(_, f)| !f.title.is_empty() && !ours.contains(&f.pid) && crate::meant(f, name)) }
+    /// Windows only lets somebody bring a window forward who just used the keyboard, so a key that does nothing goes first.
+    pub fn bring(&self, w: isize) -> Result<(), String> { unsafe { nothing(); let w = HWND(w as *mut c_void); if IsIconic(w).as_bool() { let _ = ShowWindow(w, SW_RESTORE); } if SetForegroundWindow(w).as_bool() { Ok(()) } else { Err("It did not come to the front.".into()) } } }
     /// When one of our own windows is in front, the one you had before it comes back.
     pub fn aside(&self, ours: &[u32]) { if ours.contains(&self.front().pid) { if let Some(w) = self.all().into_iter().find(|w| { let f = self.about(*w); !f.at.empty() && !f.title.is_empty() && !unsafe { IsIconic(*w) }.as_bool() && !ours.contains(&f.pid) }) { unsafe { let _ = SetForegroundWindow(w); } } } }
     pub fn launch(&self, a: &App) -> Result<(), String> { shell(&format!("shell:AppsFolder\\{}", a.id)) }
@@ -150,10 +154,11 @@ impl Desk {
         let (say, hear) = std::sync::mpsc::channel();
         std::thread::spawn(move || unsafe { let me = GetModuleHandleW(None).map(|m| HINSTANCE(m.0)).ok(); let ok = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keys), me, 0).is_ok(); let _ = say.send(ok); if !ok { return } let mut m = MSG::default(); while GetMessageW(&mut m, None, 0, 0).as_bool() { let _ = TranslateMessage(&m); DispatchMessageW(&m); } });
         // Windows would open Start when the Win key comes up with nothing after it, so a key that does nothing goes in between.
-        std::thread::spawn(move || while called.recv().is_ok() { unsafe { for up in [KEYBD_EVENT_FLAGS(0), KEYEVENTF_KEYUP] { SendInput(&[INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(0xE8), wScan: 0, dwFlags: up, time: 0, dwExtraInfo: HIS } } }], size_of::<INPUT>() as i32); } } pressed() });
+        std::thread::spawn(move || while called.recv().is_ok() { nothing(); pressed() });
         hear.recv_timeout(Duration::from_secs(3)) == Ok(true)
     }
 }
+fn nothing() { unsafe { for up in [KEYBD_EVENT_FLAGS(0), KEYEVENTF_KEYUP] { SendInput(&[INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(0xE8), wScan: 0, dwFlags: up, time: 0, dwExtraInfo: HIS } } }], size_of::<INPUT>() as i32); } } }
 static WANTED: AtomicBool = AtomicBool::new(false);
 
 /// The words in an answer, if there are any.
