@@ -65,6 +65,9 @@ pub fn run() {
     let app = tauri::Builder::default().plugin(tauri_plugin_opener::init());
     #[cfg(any(windows, target_os = "linux"))]
     let app = app.plugin(tauri_plugin_global_shortcut::Builder::new().build()).manage(Arc::new(desk::Work::default())).manage(dock::Dock::default());
+    // Windows hides the keys from our own hook while our own window is in front, unless the window lets go of raw input.
+    #[cfg(windows)]
+    let app = app.device_event_filter(tauri::DeviceEventFilter::Always);
     app
         .setup(|app| { let folder = app.path().app_data_dir()?;
             // The tests build it against a pretend server. The app we ship only knows the real one.
