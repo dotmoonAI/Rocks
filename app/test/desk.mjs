@@ -40,6 +40,7 @@ let code = 1; try {
   }
   if (!only || only === 'dock') {
     await keys4('with'); await you.key('Control', 'Super', 'space'); await until(() => win('Rocks dock')?.h > 200, 'your keys, and the dock is there'); await wait(1.4); shot('dock-1'); const d = () => win('Rocks dock'), e = d(); is(WIN || (e.x + e.w >= 1439 && Math.abs(e.y + e.h / 2 - 450) < 3), 'on the right edge, in the middle');
+    if (WIN) is(await you.tell('colour', e.x + 38, e.y + 5) === '23,23,26', 'and you can see it');
     await you.click(e.x + e.w - 45, e.y + e.h / 2 - 145, .3); await until(() => win('Rocks chat'), 'press one, and his chat opens'); await wait(.8); shot('dock-2'); await you.type('hey'); await you.key('Enter'); await until(() => chat().some(l => l[0] === 'mine' && l[1] === 'hey'), 'you write to him right there'); await wait(2.5); shot('dock-3'); await peek4();
     await you.key('Control', 'Super', 'space'); await until(() => !win('Rocks dock') && !win('Rocks chat'), 'the keys again, and it is gone');
   }

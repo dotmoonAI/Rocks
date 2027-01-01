@@ -14,11 +14,13 @@ const open = id => { if (id !== D.open) ask('dock_chat', { id }); };
 const opened = id => { D.open = id; if (!chatty) { if (id) bodyOf({ id }).a.play('nod'); return; } log.k = ''; lines(); if (id) for (const t of [30, 150]) setTimeout(() => text.focus(), t); };
 box.onsubmit = e => { e.preventDefault(); const t = text.value.trim(), r = D.crew.find(q => q.id === D.open); if (!t || !r || r.busy) return; text.value = ''; ask('dock_say', { id: r.id, text: t }); };
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (D.open) open(null); else if (!chatty) D.to = 0; });
-tauri.event.listen('dock', ({ payload: v }) => {
+const hear = v => {
   if (v.crew) { const was = D.crew; D.crew = v.crew || []; D.edge = v.edge || D.edge; if (chatty) return lines(); if (D.open && !D.crew.some(r => r.id === D.open)) open(null); for (const r of D.crew) { const b = bodyOf(r), old = was.find(q => q.id === r.id), mood = r.away ? 'idle' : r.need ? 'worried' : r.busy ? 'think' : ANIMS[r.feels]?.once ? r.feels : 'idle'; if (b.mood !== mood || (old && !old.fresh && r.fresh)) { b.mood = mood; b.a.play(old?.busy && !r.busy ? 'done' : mood); } } fit(); }
   if ('chat' in v) opened(v.chat); if (chatty) return; if (v.home) D.out = null;
   if ('show' in v) { D.to = v.show ? 1 : 0; if (!D.loop) { D.loop = true; requestAnimationFrame(frame); } }
-}, here).then(() => ask('dock_ready'));
+};
+// It comes up by itself once it is there: a message from before that would get lost.
+tauri.event.listen('dock', e => hear(e.payload), here).then(() => ask('dock_ready')).then(() => hear({ show: true }));
 tauri.event.listen('desk', ({ payload: v }) => { if (v.start) { D.out = v.start.look?.id; if (D.open) open(null); } }, here);
 let was = 0; const frame = now => {
   const dt = Math.min(.05, (now - was) / 1000 || .016), r = devicePixelRatio, W = Math.round(innerWidth * r), H = Math.round(innerHeight * r); was = now; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px'; }
@@ -30,5 +32,3 @@ let was = 0; const frame = now => {
   });
   if (!D.to && D.on < .015) { D.loop = false; D.on = 0; c.clearRect(0, 0, innerWidth, innerHeight); return ask('dock_hide'); } requestAnimationFrame(frame);
 };
-
-addEventListener('error', e => ask('dock_say', { id: 'DBG', text: e.message + ' ' + e.lineno + ':' + e.colno + ' ' + (e.error?.stack || '').slice(0, 400) })); let dbg = 0, dn = 0; { const r = requestAnimationFrame; window.requestAnimationFrame = f => r(t => { dbg++; f(t); }); } setInterval(() => { if (dn++ < 8) ask('dock_say', { id: 'DBG', text: JSON.stringify([location.hash, dbg, document.visibilityState, D.on, D.to, D.loop, innerWidth, innerHeight, cv.width, cv.height, cv.isConnected, devicePixelRatio, [...c.getImageData(41 * devicePixelRatio, 20 * devicePixelRatio, 1, 1).data]]) }); }, 1000);
