@@ -73,14 +73,16 @@ fn felt(app: &AppHandle, work: &Work, you: You) {
     let (app, turn) = (app.clone(), work.turn.load(SeqCst)); std::thread::spawn(move || { let work = app.state::<Arc<Work>>(); let Ok(d) = Desk::open(Arc::default()) else { return }; while work.yours.load(SeqCst) && work.running.load(SeqCst) && work.turn.load(SeqCst) == turn { let (x, y) = d.pointer(); let _ = app.emit_to("ghost", "desk", json!({ "you": [x, y] })); std::thread::sleep(Duration::from_millis(40)); } });
 }
 
+/// Nothing that takes pictures of your screen gets him in them, except our own test.
+fn camera() -> bool { cfg!(debug_assertions) && std::env::var_os("ROCKS_CAMERA").is_some() }
 /// The two windows on top: he is drawn in one that clicks fall through, and the other one is only the buttons of the isle.
 fn stage(app: &AppHandle) -> Result<(), String> {
     let bad = |_| "I could not draw on your screen.".to_string(); let m = app.primary_monitor().map_err(bad)?.ok_or("I found no screen.")?; let k = m.scale_factor(); let (at, size) = (m.position().to_logical::<f64>(k), m.size().to_logical::<f64>(k));
     if app.get_webview_window("ghost").is_none() {
-        WebviewWindowBuilder::new(app, "ghost", WebviewUrl::App("ghost.html".into())).title(GHOST).position(at.x, at.y).inner_size(size.width, size.height).transparent(true).decorations(false).shadow(false).resizable(false).always_on_top(true).skip_taskbar(true).focused(false).focusable(false).content_protected(true).visible(false).build().map_err(bad)?;
+        WebviewWindowBuilder::new(app, "ghost", WebviewUrl::App("ghost.html".into())).title(GHOST).position(at.x, at.y).inner_size(size.width, size.height).transparent(true).decorations(false).shadow(false).resizable(false).always_on_top(true).skip_taskbar(true).focused(false).focusable(false).content_protected(!camera()).visible(false).build().map_err(bad)?;
     }
     // GTK never makes a fixed window smaller than 200 by 200, so on Linux it may change its size.
-    if app.get_webview_window("isle").is_none() { WebviewWindowBuilder::new(app, "isle", WebviewUrl::App("ghost.html#isle".into())).title("Rocks isle").inner_size(200., 64.).transparent(true).decorations(false).shadow(false).resizable(cfg!(target_os = "linux")).always_on_top(true).skip_taskbar(true).focused(false).focusable(false).content_protected(true).visible(false).build().map_err(bad)?; }
+    if app.get_webview_window("isle").is_none() { WebviewWindowBuilder::new(app, "isle", WebviewUrl::App("ghost.html#isle".into())).title("Rocks isle").inner_size(200., 64.).transparent(true).decorations(false).shadow(false).resizable(cfg!(target_os = "linux")).always_on_top(true).skip_taskbar(true).focused(false).focusable(false).content_protected(!camera()).visible(false).build().map_err(bad)?; }
     #[cfg(target_os = "linux")] free(app)?;
     Ok(())
 }

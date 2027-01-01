@@ -30,3 +30,5 @@ let was = 0; const frame = now => {
   });
   if (!D.to && D.on < .015) { D.loop = false; D.on = 0; c.clearRect(0, 0, innerWidth, innerHeight); return ask('dock_hide'); } requestAnimationFrame(frame);
 };
+
+addEventListener('error', e => ask('dock_say', { id: 'DBG', text: e.message + ' ' + e.lineno + ':' + e.colno + ' ' + (e.error?.stack || '').slice(0, 400) })); let dbg = 0, dn = 0; { const r = requestAnimationFrame; window.requestAnimationFrame = f => r(t => { dbg++; f(t); }); } setInterval(() => { if (dn++ < 8) ask('dock_say', { id: 'DBG', text: JSON.stringify([location.hash, dbg, document.visibilityState, D.on, D.to, D.loop, innerWidth, innerHeight, cv.width, cv.height, cv.isConnected, devicePixelRatio, [...c.getImageData(41 * devicePixelRatio, 20 * devicePixelRatio, 1, 1).data]]) }); }, 1000);

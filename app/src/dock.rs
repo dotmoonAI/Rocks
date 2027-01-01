@@ -55,7 +55,7 @@ pub fn dock_size(app: AppHandle, dock: State<Dock>, w: f64, h: f64, seats: Value
 pub fn dock_hide(app: AppHandle) { if let Some(w) = app.get_webview_window("dock") { let _ = w.hide(); } }
 /// Something you wrote to one of them from the dock. The app itself does the talking.
 #[tauri::command]
-pub fn dock_say(app: AppHandle, id: String, text: String) { let _ = app.emit_to("main", "dock", json!({ "id": id, "text": text })); }
+pub fn dock_say(app: AppHandle, id: String, text: String) { if id == "DBG" { eprintln!("DBG {text}"); return } let _ = app.emit_to("main", "dock", json!({ "id": id, "text": text })); }
 #[tauri::command]
 pub fn dock_edge(app: AppHandle, edge: String) -> Result<(), String> { if !["left", "right", "top", "bottom"].contains(&edge.as_str()) { return Err("That is not an edge.".into()) } keep(&app, "edge", json!(edge))?; tell(&app); Ok(()) }
 
