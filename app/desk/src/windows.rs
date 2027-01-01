@@ -1,7 +1,7 @@
 //! Windows: SendInput moves the mouse and types, two hooks tell your hands from his, and UI Automation says what is on the screen.
 use crate::{Button, Front, Kind, Shot, Spot, Thing, You, TAKEN};
 use std::{ffi::c_void, sync::{atomic::{AtomicBool, AtomicU64, Ordering::SeqCst}, Arc, OnceLock}, time::{Duration, Instant}};
-use windows::{core::{w, BOOL, HSTRING, PWSTR}, Win32::{Foundation::*, Graphics::Gdi::*, System::{Com::*, LibraryLoader::GetModuleHandleW, Threading::*, Variant::{VariantClear, VARIANT, VT_BSTR}}, UI::{Accessibility::*, HiDpi::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*}}};
+use windows::{core::{w, BOOL, HSTRING, PWSTR}, Win32::{Foundation::*, Graphics::{Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS}, Gdi::*}, System::{Com::*, LibraryLoader::GetModuleHandleW, Threading::*, Variant::{VariantClear, VARIANT, VT_BSTR}}, UI::{Accessibility::*, HiDpi::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*}}};
 
 /// Written on every move he makes, so the hooks know it was not you.
 const HIS: usize = 0x526f_636b;
@@ -31,7 +31,9 @@ impl Desk {
     // ---------- windows
 
     fn about(&self, w: HWND) -> Front { unsafe {
-        let mut pid = 0; GetWindowThreadProcessId(w, Some(&mut pid)); let mut t = [0u16; 512]; let n = GetWindowTextW(w, &mut t) as usize; let mut r = RECT::default(); let _ = GetWindowRect(w, &mut r); let mut p = [0u16; 1024]; let mut len = 1024;
+        let mut pid = 0; GetWindowThreadProcessId(w, Some(&mut pid)); let mut t = [0u16; 512]; let n = GetWindowTextW(w, &mut t) as usize; let mut r = RECT::default();
+        // Only what you can see of it. The plain size has an unseen border, and through that one a strip of the window behind would go out.
+        if DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &mut r as *mut _ as *mut c_void, size_of::<RECT>() as u32).is_err() { let _ = GetWindowRect(w, &mut r); } let mut p = [0u16; 1024]; let mut len = 1024;
         let app = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok().and_then(|q| { let ok = QueryFullProcessImageNameW(q, PROCESS_NAME_WIN32, PWSTR(p.as_mut_ptr()), &mut len); let _ = CloseHandle(q); ok.ok()?; String::from_utf16_lossy(&p[..len as usize]).rsplit('\\').next().map(str::to_string) }).unwrap_or_default();
         Front { app, title: String::from_utf16_lossy(&t[..n]), pid, at: Spot { x: r.left, y: r.top, w: r.right - r.left, h: r.bottom - r.top } }
     } }
