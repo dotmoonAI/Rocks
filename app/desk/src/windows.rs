@@ -127,7 +127,7 @@ impl Desk {
         static TELL: OnceLock<Box<dyn Fn(You) + Send + Sync>> = OnceLock::new(); static FROM: AtomicU64 = AtomicU64::new(0); static WHEN: AtomicU64 = AtomicU64::new(0); TELL.set(Box::new(tell)).map_err(no)?;
         unsafe extern "system" fn mouse(n: i32, w: WPARAM, l: LPARAM) -> LRESULT { unsafe { if n >= 0 { let m = &*(l.0 as *const MSLLHOOKSTRUCT); if m.dwExtraInfo != HIS { match w.0 as u32 {
             WM_MOUSEMOVE => { let now = START.get_or_init(Instant::now).elapsed().as_millis() as u64 + 1; if now - WHEN.swap(now, SeqCst) > 400 { FROM.store((m.pt.x as u32 as u64) << 32 | m.pt.y as u32 as u64, SeqCst) } let f = FROM.load(SeqCst); if (m.pt.x - (f >> 32) as u32 as i32).abs() + (m.pt.y - f as u32 as i32).abs() > 6 { if let Some(t) = TELL.get() { t(You::Moved) } } }
-            WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_MOUSEWHEEL => if let Some(t) = TELL.get() { t(You::Pressed) }, _ => {} } } } CallNextHookEx(None, n, w, l) } }
+            WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_MOUSEWHEEL => if let Some(t) = TELL.get() { t(if w.0 as u32 == WM_LBUTTONDOWN { You::Pressed(m.pt.x, m.pt.y) } else { You::Pressed(-1, -1) }) }, _ => {} } } } CallNextHookEx(None, n, w, l) } }
         // Which key it was stays here. Only Escape is looked at.
         unsafe extern "system" fn keys(n: i32, w: WPARAM, l: LPARAM) -> LRESULT { unsafe { if n >= 0 && matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN) { let k = &*(l.0 as *const KBDLLHOOKSTRUCT); if k.dwExtraInfo != HIS { if let Some(t) = TELL.get() { t(if k.vkCode == VK_ESCAPE.0 as u32 { You::Stop } else { You::Typed }) } } } CallNextHookEx(None, n, w, l) } }
         static START: OnceLock<Instant> = OnceLock::new(); let (say, hear) = std::sync::mpsc::channel();

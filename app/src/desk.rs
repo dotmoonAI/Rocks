@@ -22,6 +22,8 @@ pub struct Work {
     back: Notify, answer: Mutex<Option<oneshot::Sender<bool>>>, calm: Mutex<Option<Instant>>, watching: OnceLock<Result<(), String>>, turn: AtomicU64,
     /// Where the isle is, so clicks land on it and nowhere else.
     isle: Mutex<Option<Spot>>,
+    /// Its buttons, once they stand still. A press on one counts here too, so Stop and your yes never wait for a web page.
+    hits: Mutex<Vec<(String, Spot)>>,
 }
 type Its<'a> = State<'a, Arc<Work>>;
 
@@ -36,10 +38,12 @@ pub fn desk_state(app: AppHandle) -> Value { let k = kept(&app); json!({ "can": 
 pub fn desk_allow(app: AppHandle, work: Its, on: bool) -> Result<(), String> { if !on { halt(&app, &work); } keep(&app, "on", json!(on)) }
 /// Your yes or no to what he asked.
 #[tauri::command]
-pub fn desk_answer(work: Its, yes: bool) { if let Some(a) = work.answer.lock().unwrap().take() { let _ = a.send(yes); } }
+pub fn desk_answer(work: Its, yes: bool) { answer(&work, yes) }
+fn answer(work: &Work, yes: bool) { if let Some(a) = work.answer.lock().unwrap().take() { let _ = a.send(yes); } }
 /// He may go on.
 #[tauri::command]
-pub fn desk_back(app: AppHandle, work: Its) { if work.yours.swap(false, SeqCst) { *work.calm.lock().unwrap() = Some(Instant::now() + Duration::from_millis(600)); work.hold.store(false, SeqCst); show(&app, json!({ "back": true })); work.back.notify_waiters(); } }
+pub fn desk_back(app: AppHandle, work: Its) { back(&app, &work) }
+fn back(app: &AppHandle, work: &Work) { if work.yours.swap(false, SeqCst) { *work.calm.lock().unwrap() = Some(Instant::now() + Duration::from_millis(600)); work.hold.store(false, SeqCst); show(app, json!({ "back": true })); work.back.notify_waiters(); } }
 #[tauri::command]
 pub fn desk_stop(app: AppHandle, work: Its) { halt(&app, &work) }
 /// The isle has moved or changed size: the part of it that takes clicks goes with it.
@@ -48,6 +52,8 @@ pub fn desk_isle(app: AppHandle, work: Its, x: f64, y: f64, w: f64, h: f64, on: 
     let Some(win) = app.get_webview_window("isle") else { return }; let k = win.scale_factor().unwrap_or(1.); *work.isle.lock().unwrap() = on.then_some(Spot { x: (x * k) as i32, y: (y * k) as i32, w: (w * k) as i32, h: (h * k) as i32 });
     if on { let _ = win.set_size(tauri::LogicalSize::new(w, h)); let _ = win.set_position(tauri::LogicalPosition::new(x, y)); let _ = win.show(); } else { let _ = win.hide(); if let Some(g) = app.get_webview_window("ghost") { let _ = g.hide(); } crate::dock::home(&app); }
 }
+#[tauri::command]
+pub fn desk_hits(app: AppHandle, work: Its, hits: Vec<(String, f64, f64, f64, f64)>) { let k = app.get_webview_window("ghost").and_then(|w| w.scale_factor().ok()).unwrap_or(1.); let n = |v: f64| (v * k) as i32; *work.hits.lock().unwrap() = hits.into_iter().map(|(b, x, y, w, h)| (b, Spot { x: n(x), y: n(y), w: n(w), h: n(h) })).collect(); }
 /// Pressed after he is done: back to the chat.
 #[tauri::command]
 pub fn desk_home(app: AppHandle) { if let Some(m) = app.get_webview_window("main") { let _ = m.unminimize(); let _ = m.show(); let _ = m.set_focus(); } }
@@ -59,7 +65,8 @@ fn halt(app: &AppHandle, work: &Work) {
 }
 /// Your own hands. He lets go before he knows why.
 fn felt(app: &AppHandle, work: &Work, you: You) {
-    if !work.running.load(SeqCst) { return } if you == You::Stop { return halt(app, work) } if work.asking.load(SeqCst) || work.yours.load(SeqCst) { return }
+    if !work.running.load(SeqCst) { return } if you == You::Stop { return halt(app, work) }
+    if let You::Pressed(x, y) = you { if work.isle.lock().unwrap().is_some_and(|i| i.has(x, y)) { let hit = work.hits.lock().unwrap().iter().find(|h| h.1.has(x, y)).map(|h| h.0.clone()); return match hit.as_deref() { Some("stop") => halt(app, work), Some(b) if work.asking.load(SeqCst) => answer(work, b == "yes"), Some("yes") => back(app, work), _ => {} } } } if work.asking.load(SeqCst) || work.yours.load(SeqCst) { return }
     if you == You::Moved && work.calm.lock().unwrap().is_some_and(|t| t > Instant::now()) { return }
     work.hold.store(true, SeqCst); work.yours.store(true, SeqCst); work.touched.store(true, SeqCst); show(app, json!({ "yours": true }));
     // His eyes go with your mouse while he waits.

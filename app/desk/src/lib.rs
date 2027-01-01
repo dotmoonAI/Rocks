@@ -40,7 +40,7 @@ pub enum Button { Left, Right }
 
 /// You, at your own mouse and keyboard. Only that something happened, never which key. Escape is the one exception: it stops him.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum You { Moved, Pressed, Typed, Stop }
+pub enum You { Moved, Pressed(i32, i32), Typed, Stop }
 
 /// The window he is drawn in. It lies over everything and nothing can be under it.
 pub const GHOST: &str = "Rocks ghost";

@@ -21,6 +21,7 @@ pub fn home(app: &AppHandle) { let _ = app.emit_to("dock", "dock", json!({ "home
 
 /// There when you call it, gone when you call it again.
 pub fn toggle(app: &AppHandle) {
+    #[cfg(debug_assertions)] eprintln!("dock: called");
     match app.get_webview_window("dock") {
         Some(w) => { let there = w.is_visible().unwrap_or(false); say(app, json!({ "show": !there })); if there { chat(app, None) } else { tell(app); let _ = w.show(); let _ = w.set_focus(); } }
         None => { let _ = WebviewWindowBuilder::new(app, "dock", WebviewUrl::App("dock.html".into())).title("Rocks dock").inner_size(84., 84.).transparent(true).decorations(false).shadow(false).resizable(cfg!(target_os = "linux")).always_on_top(true).skip_taskbar(true).visible(false).build();

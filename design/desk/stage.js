@@ -30,11 +30,13 @@ function hear(v) {
 }
 /** Tells the engine where clicks have to land. */
 function where() { const I = S.isle, w = Math.ceil(I.tw), h = Math.ceil(I.th), x = Math.round(I.x - w / 2), y = Math.round(I.y - h), k = [x, y, w, h].join(); if (k === S.rect) return; S.rect = k; ask('desk_isle', { x, y, w, h, on: true }); }
+/** And where its buttons are, once they stand still. */
+function hits() { const I = S.isle, still = I.at > .25 && Math.abs(I.w - I.tw) < 1 && Math.abs(I.h - I.th) < 1, L = still && I.mode !== 'done' ? Object.entries(I.hit).map(([n, b]) => [n, b.x, b.y, b.w, b.h].map(v => +v ? Math.round(v) : v)) : [], k = JSON.stringify(L); if (k !== S.hits) { S.hits = k; ask('desk_hits', { hits: L }); } }
 let was = 0; function frame(now) {
   const dt = Math.min(.05, (now - was) / 1000 || .016), g = S.g, I = S.isle; was = now; const r = devicePixelRatio, W = Math.round(innerWidth * r), H = Math.round(innerHeight * r); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px'; }
   g.w = innerWidth; g.h = innerHeight; I.measure(c); if (I.up) I.y = 14 + I.h; if (S.leave) { if (S.from) { if (!I.sink) { g.nested = false; g.out = false; g.spot = null; } g.home = { x: px(S.from[0]), y: px(S.from[1]), R: 19 }; } ghostGlide(I, 'sink', 1, 9, dt); I.y = I.up ? 14 + I.h - 120 * I.sink : innerHeight - 18 + 130 * I.sink; if (I.sink > .97 && (!S.from || Math.hypot(g.x - g.home.x, g.y - g.home.y) < 1.5)) { S.leave = S.on = false; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); ask('desk_isle', { x: 0, y: 0, w: 1, h: 1, on: false }); return; } } else where();
   I.step(dt); const big = I.mode === 'ask'; if (!S.leave || !S.from) Object.assign(g.home, { x: I.x - I.w / 2 + (big ? 52 : 33), y: I.y - I.h + (big ? 52 : 32), R: big ? 32 : 20 }); if (!g.out) g.goHome(g.home.R); g.step(dt);
-  c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, innerWidth, innerHeight); I.paint(c, g.colour, g.out || Math.hypot(g.x - g.home.x, g.y - g.home.y) > 30); g.paint(c); requestAnimationFrame(frame);
+  c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, innerWidth, innerHeight); I.paint(c, g.colour, g.out || Math.hypot(g.x - g.home.x, g.y - g.home.y) > 30); g.paint(c); hits(); requestAnimationFrame(frame);
 }
 /** The real buttons, over the drawn ones. Never swapped while they say the same, or your press would get lost. */
 function place() {

@@ -165,7 +165,7 @@ impl Desk {
         let r = x.get_keyboard_mapping(x.setup().min_keycode, x.setup().max_keycode - x.setup().min_keycode + 1).map_err(no)?.reply().map_err(no)?; let escape = r.keysyms.chunks_exact(r.keysyms_per_keycode as usize).position(|k| k[0] == 0xff1b).map(|i| i as u32 + x.setup().min_keycode as u32);
         std::thread::spawn(move || { let (mut far, mut when) = (0f64, Instant::now()); while let Ok(e) = x.wait_for_event() { match e {
             Event::XinputRawMotion(m) if !his.contains(&m.sourceid) => { if when.elapsed() > Duration::from_millis(400) { far = 0. } when = Instant::now(); far += m.axisvalues_raw.iter().map(|v| (v.integral as f64 + v.frac as f64 / 4294967296.).abs()).sum::<f64>(); if far > 6. { far = 0.; tell(You::Moved) } }
-            Event::XinputRawButtonPress(b) if !his.contains(&b.sourceid) => tell(You::Pressed),
+            Event::XinputRawButtonPress(b) if !his.contains(&b.sourceid) => tell(You::Pressed(-1, -1)),
             Event::XinputRawKeyPress(k) if !his.contains(&k.sourceid) => tell(if Some(k.detail) == escape { You::Stop } else { You::Typed }), _ => {} } } });
         Ok(())
     }
